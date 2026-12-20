@@ -10,7 +10,7 @@ The project is designed around privacy, low resource consumption, broad hardware
 
 ## Project status
 
-Akṣaya is in early development. **Akṣaya Search v0.1.0** is the first working service. Everything else in the roadmap below is proposed; individual services will only be marked implemented after they have runnable code and verified tests.
+Akṣaya is in early development. **Akṣaya Search v0.2.0** is the first working service. The additional ecosystem services in the roadmap are proposed; current Search component baselines and planned work are distinguished below. Individual services will only be marked implemented after they have runnable code and verified tests.
 
 ## The Akṣaya ecosystem
 
@@ -23,6 +23,32 @@ This repository is the central home for all Akṣaya projects. Each service has 
 | [Akṣaya Search](https://github.com/muterornament/Ak-aya/tree/akshaya-search) | Independent crawling, indexing, ranking and web search | **Working prototype** · [CI](https://github.com/muterornament/Ak-aya/actions/workflows/search-ci.yml?query=branch%3Aakshaya-search) |
 
 Search already includes a Rust HTTP crawler, robots.txt handling, SQLite FTS5 inverted indexing, BM25, PageRank, anchor-text scoring, exact duplicate detection, a command-line interface, a browser interface and a read-only JSON API. Its scope is a single-node prototype, not global web coverage.
+
+## Search engine component branches
+
+Akṣaya Search is developed as a shared, integrated Rust engine. Each of the following real Git branches starts from the tested v0.2.0 engine; component changes are brought back to `akshaya-search` through focused pull requests. The ecosystem `main` branch remains the directory and integration reference. These branches do not represent 15 independently deployed search engines.
+
+| Component branch | Responsibility | Current baseline |
+| --- | --- | --- |
+| [Crawler](https://github.com/muterornament/Ak-aya/tree/akshaya-search-crawler) | HTTP fetching, robots.txt, URL frontier, conditional recrawling | Working |
+| [Indexer](https://github.com/muterornament/Ak-aya/tree/akshaya-search-indexer) | SQLite FTS index, metadata, file types and deletion | Working |
+| [Ranking](https://github.com/muterornament/Ak-aya/tree/akshaya-search-ranking) | BM25, PageRank, link signals and relevance evaluation | Working |
+| [Query](https://github.com/muterornament/Ak-aya/tree/akshaya-search-query) | Operators, filters, suggestions and spelling correction | Working baseline |
+| [Language](https://github.com/muterornament/Ak-aya/tree/akshaya-search-language) | Multilingual normalization, transliteration, synonyms and translation | Partial / planned |
+| [Rich results](https://github.com/muterornament/Ak-aya/tree/akshaya-search-serp) | Highlighted snippets, sitelinks, related terms, knowledge panels and PAA | Working baseline |
+| [Images](https://github.com/muterornament/Ak-aya/tree/akshaya-search-images) | Image metadata, image filters and reverse image discovery | Metadata prototype |
+| [Videos](https://github.com/muterornament/Ak-aya/tree/akshaya-search-videos) | Embedded video indexing, transcripts, duration and previews | Metadata prototype |
+| [News](https://github.com/muterornament/Ak-aya/tree/akshaya-search-news) | Article metadata, verified publishers and freshness | Article prototype |
+| [Local](https://github.com/muterornament/Ak-aya/tree/akshaya-search-local) | Geo-index, maps, business data and directions | Planned |
+| [Shopping](https://github.com/muterornament/Ak-aya/tree/akshaya-search-shopping) | Product feeds, shopping search and comparisons | Planned |
+| [Instant tools](https://github.com/muterornament/Ak-aya/tree/akshaya-search-instant) | Offline arithmetic, conversions, timer, stopwatch; future live tools | Working offline baseline |
+| [Privacy](https://github.com/muterornament/Ak-aya/tree/akshaya-search-privacy) | Opt-in local history/collections, accessibility and permitted text previews | Working baseline |
+| [Safety](https://github.com/muterornament/Ak-aya/tree/akshaya-search-safety) | SafeSearch, spam and malicious-content controls | Fetch safeguards / planned classification |
+| [AI](https://github.com/muterornament/Ak-aya/tree/akshaya-search-ai) | Optional semantic retrieval, question answering and cited AI synthesis | Extractive baseline / planned AI |
+
+Read the [Search feature matrix](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/feature-matrix.md) for every requested capability, its current implementation limits and candidate open-source integrations. See the [component ownership and merge policy](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/components.md).
+
+Search v0.2.0 adds quoted phrases, exclusion and site/filetype/indexed-time filters, corpus-driven autocomplete and typo suggestions, indexed image/video/article metadata, source excerpts, snippets, sitelinks, local history and saved pages, permitted text previews and offline instant tools. Live data, SafeSearch classifiers, full AI summaries, geospatial and shopping feeds remain planned. The browser retains no server-side query history.
 
 ### Service roadmap
 
