@@ -1,159 +1,220 @@
-# Akṣaya Search
+# Akṣaya
 
-**Independent, resource-conscious, open-source web search.**
+**One open ecosystem. Independent services. Efficient computing.**
 
-This branch contains the integrated implementation of the Akṣaya search engine, part of the wider Akṣaya ecosystem. It crawls public HTML and plain text, builds its own persistent full-text index, and answers queries without a Google or other third-party search API. It is an early single-node implementation, not yet a replacement for a global search service.
+Akṣaya is an open-source initiative to develop an independent alternative to the major services of the Google ecosystem. Our goal is not to copy proprietary products or rely on their search APIs, but to build interoperable alternatives using publicly documented research, open standards and transparent engineering.
 
-## Quick start
+The project is designed around privacy, low resource consumption, broad hardware compatibility, self-hosting and a unified experience. Individuals should be able to run a small deployment on existing hardware, while communities and organizations can operate larger deployments as demand grows.
 
-Install stable Rust, a C compiler and a C++14 compiler (SQLite is bundled). Run these commands from the root of the `akshaya-search` branch:
+[Search engine](https://github.com/muterornament/Ak-aya/tree/akshaya-search) · [Service roadmap](#service-roadmap) · [Architecture](#unified-architecture) · [Contributing](#contributing) · [License](LICENSE)
+
+**[Search engine installation, CLI and API guide](SEARCH.md)**
+
+## Project status
+
+Akṣaya is in early development. **Akṣaya Search v0.4.0** is the first working service. The additional ecosystem services in the roadmap are proposed; current Search component baselines and planned work are distinguished below. Individual services will only be marked implemented after they have runnable code and verified tests.
+
+## The Akṣaya ecosystem
+
+This repository is the central home for all Akṣaya projects. Each service has (or will have) its own development branch, with **main** serving as the shared directory, architecture reference and eventual integration/release entry point.
+
+### Available services
+
+| Service | Purpose | Development |
+| --- | --- | --- |
+| [Akṣaya Search](https://github.com/muterornament/Ak-aya/tree/akshaya-search) | Independent crawling, indexing, ranking and web search | **Working prototype** · [CI](https://github.com/muterornament/Ak-aya/actions/workflows/search-ci.yml?query=branch%3Aakshaya-search) |
+
+Search already includes a Rust HTTP crawler, robots.txt handling, SQLite FTS5 inverted indexing, BM25, PageRank, anchor-text scoring, exact duplicate detection, a command-line interface, a browser interface and a read-only JSON API. Its scope is a single-node prototype, not global web coverage.
+
+## Memory-first engine
+
+Search v0.4.0 uses disk-streamed PageRank in C, compact C++ SimHash, streaming feeds and selectable SQLite/crawl budgets. The default low profile targets a 2 MiB SQLite page cache; ultra targets 512 KiB, balanced 8 MiB. In one local Linux debug-build synthetic benchmark (10,000 pages), peak process RSS fell from 15.11 MiB to 8.20 MiB (low) and 6.63 MiB (ultra), with the same indexed database size. These measurements are not hard RAM limits or live/global crawling claims. [Benchmark and tradeoffs](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/memory.md).
+
+## Browser integration
+
+[Antarikṣa](https://github.com/muterornament/Antarik-a) is the companion browser project, designed to use the Akṣaya Search API locally rather than a third-party search engine.
+
+## Search engine component branches
+
+Akṣaya Search is developed as one integrated Rust/C/C++ engine with an experimental Rattle policy layer. All search workstreams have been synchronized to v0.4.0, sharing the low-memory runtime; component-specific planned features remain planned. Component changes flow back to `akshaya-search` through focused pull requests; `main` remains the ecosystem integration reference. These branches are not independently deployed copies of the search engine.
+
+| Component branch | Responsibility | Current baseline |
+| --- | --- | --- |
+| [Crawler](https://github.com/muterornament/Ak-aya/tree/akshaya-search-crawler) | HTTP fetching, robots.txt, URL frontier, conditional recrawling | Persistent jobs, sitemaps, same-origin redirects, retry/backoff |
+| [Indexer](https://github.com/muterornament/Ak-aya/tree/akshaya-search-indexer) | SQLite FTS index, metadata, file types and deletion | FTS maintenance, integrity checks and document fingerprints |
+| [Ranking](https://github.com/muterornament/Ak-aya/tree/akshaya-search-ranking) | BM25, PageRank, link signals and relevance evaluation | SimHash duplicate grouping, host diversity, nDCG/MRR/recall |
+| [Query](https://github.com/muterornament/Ak-aya/tree/akshaya-search-query) | Operators, filters, suggestions and spelling correction | Multiword suggestions, indexed-time sort and opt-in synonyms |
+| [Language](https://github.com/muterornament/Ak-aya/tree/akshaya-search-language) | Multilingual normalization, transliteration, synonyms and translation | Unicode indexing plus small English synonym set |
+| [Rich results](https://github.com/muterornament/Ak-aya/tree/akshaya-search-serp) | Highlighted snippets, sitelinks, related terms, knowledge panels and PAA | Working baseline |
+| [Images](https://github.com/muterornament/Ak-aya/tree/akshaya-search-images) | Image metadata, image filters and reverse image discovery | Metadata prototype |
+| [Videos](https://github.com/muterornament/Ak-aya/tree/akshaya-search-videos) | Embedded video indexing, transcripts, duration and previews | Metadata prototype |
+| [News](https://github.com/muterornament/Ak-aya/tree/akshaya-search-news) | Article metadata, verified publishers and freshness | Article prototype |
+| [Local](https://github.com/muterornament/Ak-aya/tree/akshaya-search-local) | Geo-index, maps, business data and directions | Imported place search API and distance ranking; maps planned |
+| [Shopping](https://github.com/muterornament/Ak-aya/tree/akshaya-search-shopping) | Product feeds, shopping search and comparisons | Imported product search API and same-currency price comparison |
+| [Instant tools](https://github.com/muterornament/Ak-aya/tree/akshaya-search-instant) | Offline arithmetic, conversions, timer, stopwatch; future live tools | Working offline baseline |
+| [Privacy](https://github.com/muterornament/Ak-aya/tree/akshaya-search-privacy) | Opt-in local history/collections, accessibility and permitted text previews | Working baseline |
+| [Safety](https://github.com/muterornament/Ak-aya/tree/akshaya-search-safety) | SafeSearch, spam and malicious-content controls | Fetch safeguards / planned classification |
+| [AI](https://github.com/muterornament/Ak-aya/tree/akshaya-search-ai) | Optional semantic retrieval, question answering and cited AI synthesis | Extractive baseline / planned AI |
+| [Rattle](https://github.com/muterornament/Ak-aya/tree/akshaya-search-rattle) | Original Rattle/AnTT resource policies, portable source-body projection and optional proof harness | Four runtime resource policies integrated; formal verification pending |
+
+Read the [Search feature matrix](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/feature-matrix.md) for every requested capability, its current implementation limits and candidate open-source integrations. See the [component ownership and merge policy](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/components.md).
+
+Search v0.2.0 adds quoted phrases, exclusion and site/filetype/indexed-time filters, corpus-driven autocomplete and typo suggestions, indexed image/video/article metadata, source excerpts, snippets, sitelinks, local history and saved pages, permitted text previews and offline instant tools. Live data, SafeSearch classifiers and full AI summaries remain planned. The browser retains no server-side query history. v0.2.1 adds original Rattle-authored policies for result limits, ranking candidate sizes and crawler frontier limits, used by the Rust runtime; native Rattle proof checking is pending. v0.3.0 adds durable crawl scheduling, bounded sitemap/redirect discovery, retry policy, near-duplicate fingerprints, host diversification, relevance evaluation, query improvements, offline structured place/product ingestion, and index maintenance. Local and shopping engines require licensed operator feeds, and do not provide live maps or prices. [Rattle architecture and build guide](https://github.com/muterornament/Ak-aya/blob/akshaya-search/experimental/rattle/README.md).
+
+### Service roadmap
+
+The following branch names are reserved conventions for planned development. They are shown as names rather than links until the corresponding branch actually exists.
+
+| Service | Intended role | Proposed branch |
+| --- | --- | --- |
+| **Akṣaya Core** | Shared runtime, configuration, resource budgeting, service discovery and integration contracts | `akshaya-core` |
+| **Akṣaya Accounts** | Unified sign-in, identity, permissions and account management | `akshaya-accounts` |
+| **Akṣaya Gateway** | Shared service routing, authenticated APIs and request limits | `akshaya-gateway` |
+| **Akṣaya Images** | Independent image indexing and discovery | `akshaya-images` |
+| **Akṣaya Maps** | Open geographic data, map rendering, geocoding and routing | `akshaya-maps` |
+| **Akṣaya Mail** | Standards-based email, mailbox management and webmail | `akshaya-mail` |
+| **Akṣaya Drive** | File storage, synchronization, sharing and versioning | `akshaya-drive` |
+| **Akṣaya Office** | Documents, spreadsheets and presentations | `akshaya-office` |
+| **Akṣaya Calendar** | Scheduling, reminders and calendar synchronization | `akshaya-calendar` |
+| **Akṣaya Contacts** | Address books and contact synchronization | `akshaya-contacts` |
+| **Akṣaya Browser** | Resource-conscious web browser and privacy controls | `akshaya-browser` |
+| **Akṣaya Video** | Video publishing, discovery and adaptive streaming | `akshaya-video` |
+| **Akṣaya News** | News aggregation, source discovery and topical search | `akshaya-news` |
+| **Akṣaya Photos** | Local and hosted photo libraries and search | `akshaya-photos` |
+| **Akṣaya Translate** | Local and hosted multilingual translation | `akshaya-translate` |
+| **Akṣaya Scholar** | Research papers, scholarly metadata and citations | `akshaya-scholar` |
+| **Akṣaya AI** | Optional local and hosted AI, models and model-serving interfaces | `akshaya-ai` |
+| **Akṣaya DNS** | Standards-based DNS resolution and caching | `akshaya-dns` |
+| **Akṣaya Cloud** | Self-hosted and distributed compute, storage and deployment tools | `akshaya-cloud` |
+| **Akṣaya Meet** | Audio, video meetings and real-time collaboration | `akshaya-meet` |
+| **Akṣaya Portal** | Unified service dashboard and navigation | `akshaya-portal` |
+
+All roadmap services are **planned**, not shipped. This list may evolve as the project grows.
+
+## Unified architecture
+
+The intended architecture allows each service to run independently while participating in the same ecosystem through versioned interfaces. Search should continue to work without requiring accounts, AI, cloud infrastructure or other optional services.
+
+```mermaid
+flowchart TB
+    U[Users and external applications] --> P[Akṣaya Portal - planned]
+    U --> G[Akṣaya Gateway - planned]
+    P --> G
+    G --> S[Akṣaya Search - prototype]
+    G --> I[Images / Maps / News / Scholar]
+    G --> W[Mail / Drive / Office / Calendar / Contacts]
+    G --> M[Video / Photos / Meet]
+    G --> A[Translate / AI]
+    G --> ID[Accounts - planned]
+    S -. optional integration .-> C[Akṣaya Core - planned]
+    I -.-> C
+    W -.-> C
+    M -.-> C
+    A -.-> C
+    ID -.-> C
+    C --> H[Local hardware or Akṣaya Cloud - planned]
+```
+
+Except for the standalone Search prototype, this diagram represents a **target architecture**, not an already running deployment.
+
+### Shared service contracts
+
+- **Identity:** interoperable authentication and authorization, with optional anonymous access where appropriate. Use established protocols such as OAuth 2.0 and OpenID Connect rather than inventing new cryptography.
+- **APIs:** versioned HTTP interfaces, machine-readable schemas, consistent errors and health endpoints. Internal transport may evolve to gRPC or asynchronous events where justified.
+- **Data:** service-owned storage; explicit import/export and portable formats. Users own their data, with no mandatory cross-service tracking.
+- **Integration:** opt-in connections through the gateway; a portal can discover installed services and present a common navigation experience.
+- **Security:** least-privilege permissions, separate service identities, encrypted transport for deployed services, secrets outside source code, vulnerability checks and clear trust boundaries.
+- **Compatibility:** independent release versions and integration tests before a unified distribution is declared working.
+
+## Engineering principles
+
+| Principle | Approach |
+| --- | --- |
+| Resource efficiency | Measure CPU time, peak memory, disk usage, bandwidth, latency and power consumption under repeatable workloads. |
+| Efficient hardware use | Bounded concurrency, adaptive scheduling, memory-mapped or disk-backed structures, caching and compression where justified. |
+| Portability | Target x86-64 and ARM64 on Linux, Windows and macOS where service requirements permit; evaluate constrained machines and additional architectures. |
+| Modularity | Install only the services needed; avoid mandatory heavyweight stacks and unnecessary background processes. |
+| Privacy | Data minimization, independent search indexes, no required tracking or proprietary API dependency. |
+| Open standards | Favor interoperable protocols, open specifications and portable data formats. |
+| Reliability | Reproducible builds, tests, benchmarks, dependency review and clearly documented limitations. |
+| Accessibility | Lightweight, responsive, accessible original interfaces, including low-bandwidth usage. |
+
+These are engineering goals; resource and platform claims must be backed by tests and benchmarks. Akṣaya does not yet claim equivalent coverage, performance or features to established global-scale services.
+
+## Technology direction
+
+| Technology | Role |
+| --- | --- |
+| **Rust** | Primary systems, network, search, storage and service implementation language |
+| **Rattle (Anthropic)** | Implemented source-level resource policies with AnTT contracts; portable runtime tested, native proof checking experimental |
+| **C / C++** | Primary native performance kernels: C streamed PageRank and SQLite, C++ compact SimHash; optional further hardware-specific optimization |
+| Python | Research, scripts, data analysis and machine-learning experimentation |
+| HTML / CSS / JavaScript / TypeScript | Lightweight and accessible user interfaces |
+| SQL and embedded storage | Durable structured data and indexes where appropriate |
+| WebAssembly / GPU compute | Optional portable computation and accelerated workloads where beneficial |
+
+Dependencies should be selected based on reliability, maintenance, license compatibility and measured resource costs. Rust remains the safe ownership and orchestration foundation alongside native C/C++ kernels. The initial Rattle resource policies are integrated into Search through same-source Rust-compatible function bodies; the optional upstream proof build has not yet been verified. Hardware acceleration remains planned.
+
+## Development strategy
+
+```text
+main                         Ecosystem hub and integration reference
+ ├── akshaya-search          Working independent search prototype
+ ├── akshaya-core            Planned shared contracts and runtime
+ ├── akshaya-accounts        Planned identity service
+ ├── akshaya-gateway         Planned service integration
+ └── akshaya-*               Future independent services
+```
+
+- Maintain the main README as the authoritative directory of actual branches, service status and integration plans.
+- Implement each service on its corresponding branch, with dedicated documentation, tests, resource benchmarks and CI.
+- Use feature branches and pull requests within each service branch. Do not force-push or automatically merge unrelated service trees.
+- As services mature, publish versioned artifacts from their respective branches; maintain a deployment manifest and compatible API specifications on main.
+- Eventually integrate tested service versions into one optional distribution. Branches alone do not create a unified running application; versioned contracts and deployment tests are required.
+
+## Development phases
+
+1. **Search foundation** — extend the working crawler, ranking and persistent index; add evaluation, recrawling and multilingual search.
+2. **Shared foundation** — implement Core, Accounts and Gateway; establish API contracts, resource profiles and service health checks.
+3. **Discovery and knowledge** — Images, News, Scholar, Maps and Translate.
+4. **Personal productivity** — Drive, Mail, Office, Calendar, Contacts and Photos.
+5. **Communication and intelligence** — Video, Meet, AI and Browser.
+6. **Infrastructure and unity** — DNS, Cloud and Portal; integrated security, deployment and cross-service testing.
+
+Phases are proposed priorities, not delivery dates. Individual services may progress in parallel once the relevant interfaces are stable.
+
+## Getting started
+
+To run the currently available search engine:
 
 ```sh
+git clone -b akshaya-search https://github.com/muterornament/Ak-aya.git
+cd Ak-aya
 cargo build --release --locked
-cargo run --release -- crawl https://www.rust-lang.org/ --max-pages 30 --delay-ms 1000
-cargo run --release -- search "rust"
 cargo run --release -- serve
 ```
 
-Open **http://127.0.0.1:8080**. Use a site you own or have permission to crawl for testing. The crawler stays on the seed's exact origin, respects robots.txt, and follows bounded same-origin page redirects and discovers declared same-origin sitemaps. It needs network access to the chosen origin.
+Open http://127.0.0.1:8080. An initially empty index needs crawling before it returns results; see the [Search documentation](https://github.com/muterornament/Ak-aya/tree/akshaya-search#quick-start) for seed and crawler commands.
 
-The default database is `data/search.sqlite`. To choose another database, put `--db PATH` before the command. To crawl another origin, run the crawl command again using the same database. A local/private fixture requires explicitly passing `--allow-private` (never use this flag with untrusted seeds).
+For planned services, consult the roadmap before starting development. The main branch currently documents the project rather than providing a unified executable.
 
-| Command | Purpose |
-|---|---|
-| `crawl URL --max-pages 100 --delay-ms 1000` | Discover and index HTML and plain-text pages |
-| `search QUERY` | Print ranked results as JSON |
-| `serve 127.0.0.1:8080` | Local browser UI and read-only REST API |
-| `stats` | Count indexed pages |
-| `rebuild` | Refresh PageRank and inbound anchor text signals |
+## Research and inspiration
 
-### Search API
+Akṣaya draws inspiration from publicly documented information retrieval, networking, distributed systems, multimedia and hardware-efficiency research, including the original PageRank research, open standards and independently implemented algorithms. The project is not affiliated with Google and does not claim access to its private production algorithms, data or infrastructure. Designs and branding are original to Akṣaya.
 
-```
-GET /api/v1/search?q=rust+memory&limit=20
-GET /health
-```
+## Contributing
 
-Search supports Unicode word tokens, conjunctive matching, and the host/subdomain filter `site:example.org`. The API returns title, URL, text snippet, score and local authority. The user interface is plain server-rendered HTML and small first-party JavaScript, with no frontend framework or external assets.
-
-## Modern search features
-
-Akṣaya now has a unified results page with **Web, Images, Videos and Articles** tabs, indexed-media metadata, query highlighting, source excerpts, sitelinks and related indexed terms. Its results come from its own index; image/video previews are intentionally not loaded from external sites.
-
-- Query operators: `"exact phrase"`, `+required`, `-excluded`, `site:example.org`, `filetype:html`, `filetype:txt`, `after:2025-01-01`, `before:2026-01-01`, and `past:week`. Date filters use index timestamps.
-- Real-time corpus-based prefix suggestions and conservative spelling suggestions for short multiword queries.
-- HTML plus text indexing and ETag/Last-Modified conditional recrawls.
-- Offline calculator, unit converter, timer, stopwatch and color picker; optional browser-local history and saved pages.
-- Privacy-preserving permitted indexed-text previews. This is not a comprehensive cache or archive.
-- Article classification is based on HTML metadata, not verified publishers, and AI synthesis, SafeSearch, interactive maps and live data are planned; structured local/shopping indexes now accept operator-provided feeds.
-
-**[Component branches and ownership](docs/components.md)** · **[Full feature matrix and candidate open-source integrations](docs/feature-matrix.md)**
-
-### New API routes
-
-```text
-GET /api/v1/suggest?q=rus
-GET /api/v1/search?q=rust&tab=images
-GET /api/v1/search?q=rust&tab=videos
-GET /api/v1/search?q=rust&tab=articles
-GET /api/v1/instant?q=45%20*%2018
-```
-
-## v0.4.0 — low-memory native engine
-
-Rust remains the runtime for safe ownership, networking, indexing, query handling and storage. C performs allocation-free PageRank accumulation in fixed batches. C++ performs in-place SimHash sorting and voting. The C ABI passes borrowed, length-checked arrays; Rust owns their allocation and lifetime. SQLite is already native C. Rattle remains an optional policy/proof workstream; no Rattle compiler or proof runtime is required to search.
-
-| Profile | SQLite main page-cache target | Page response cap | Frontier entry cap |
-| --- | ---: | ---: | ---: |
-| `ultra` | 512 KiB | 128 KiB | 512 |
-| `low` (default) | 2 MiB | 256 KiB | 2,048 |
-| `balanced` | 8 MiB | 1 MiB | 20,000 |
-
-```sh
-cargo run --release --locked -- --memory ultra serve
-cargo run --release --locked -- --memory low crawl https://www.rust-lang.org/ --max-pages 30
-cargo run --release --locked -- --memory balanced rebuild
-cargo run --release --locked -- --memory ultra stats
-```
-
-The memory argument precedes the command; it can be combined with `--db PATH` in either order. All profiles share the same database schema, ranking math and fingerprint representation. Lower crawl budgets can skip larger pages entirely or reduce discovered URLs; use balanced for broader coverage. Robots and sitemap caps remain independent (512 KiB and 1 MiB) to avoid unsafe truncation. Cache targets are not hard process RSS limits: parser/TLS allocations, OS caches, SQLite auxiliary caches and FTS buffers still consume memory.
-
-- Link ranking streams the existing SQLite edge table in 1,024-edge batches. No per-edge heap adjacency list is needed; at the 50,000-page prototype cap the rank arrays occupy about 1.34 MiB plus an 8 KiB batch and SQLite working memory. Repeated scans trade disk/CPU time for memory.
-- SimHash uses three reusable word buffers and at most 4,094 packed shingle hashes (approximately 32 KiB), with in-place C++ sorting. Reference tests verify compatibility with v0.3.0 fingerprints.
-- Fingerprint backfill loads one body at a time; local search keeps at most 100 nearest candidate IDs instead of retaining all matched descriptions; listing ingestion streams bounded JSONL lines.
-- Low/ultra disable memory-mapped database I/O, use a small prepared-statement cache and allow disk-backed temporary storage. These settings are also applied in balanced.
-
-See [memory benchmarks and tradeoffs](docs/memory.md).
-
-## v0.3.0 — crawler, ranking and structured search engines
-
-| Command | Operation |
-|---|---|
-| `schedule URL 100 1000 86400` | Store a recurring same-origin crawl job (pages, delay-ms, interval-sec) |
-| `run-due 5` | Claim and process up to five eligible jobs; invoke periodically with cron or a task scheduler |
-| `jobs` / `unschedule ID` | Inspect / remove an unleased crawl job |
-| `backfill-fingerprints 4` | Backfill up to four batches of 128 older documents |
-| `evaluate judgments.jsonl 10` | Compute nDCG@10, MRR@10 and recall@10 from human judgments |
-| `import-listings feed.jsonl` | Atomically ingest a licensed, operator-supplied place or product feed |
-| `local LAT LON RADIUS_KM QUERY` | Text match and great-circle distance search |
-| `shopping INR QUERY` | Rank matching imported offers by price within one currency |
-| `check-index` / `optimize-index` | SQLite/FTS integrity checks and FTS segment optimization |
-
-Search controls: `expand:on` enables a small curated English synonym set; `duplicates:show` exposes near-duplicate pages; `sort:recent` orders by indexed time. Default search groups near-duplicate pages from the same host and promotes host diversity within a bounded candidate pool. Scheduled jobs persist across process restarts, honor Retry-After on HTTP 429/503 and implement bounded exponential retry. They are not a background daemon.
-
-### Import structured feeds
-
-Supply UTF-8 JSONL with an explicit source URL, record ID, title, description and observation time (Unix seconds). These are illustrative **test records only**, not real businesses or offers:
-
-```json
-{"kind":"place","external_id":"test-place","source_url":"https://example.org/places","title":"Fixture bookshop","description":"books","observed_at":1700000000,"latitude":11.0,"longitude":77.0}
-{"kind":"product","external_id":"test-offer","source_url":"https://example.org/offers","title":"Fixture notebook","description":"laptop","observed_at":1700000000,"currency":"INR","price_minor":5000000}
-```
-
-Only import data you have rights to use. Prices are integer minor units and observations, not live quotes. Local results are limited to a 5,000-candidate lexical/latitude pool, not a global map service. No feed is bundled. API:
-
-```text
-GET /api/v1/local?q=books&lat=11&lon=77&radius_km=5
-GET /api/v1/shopping?q=laptop&currency=INR&sort=price
-```
-
-Judgments are JSONL objects such as `{"query":"rust","relevant":{"https://example.org/rust":3}}` (grades 0–3).
-
-## Rattle language integration
-
-Akṣaya's deterministic result-window, crawl-frontier and bounded retry policies are now authored in Anthropic's Rattle language with AnTT contracts. [Original Rattle source, specs, proofs and build guide](experimental/rattle/README.md) · [Rattle workstream](https://github.com/muterornament/Ak-aya/tree/akshaya-search-rattle).
-
-The ordinary Cargo build compiles the same Rust-compatible function bodies through a restricted source projection, keeping Windows, macOS and Linux support without needing the Rattle compiler. The portable runtime is tested; formal proof checking and native Rattle execution remain pending, and Rattle is not relied upon for production security claims.
-
-## Technology and methods
-
-- **Rust** core runtime; embedded SQLite FTS5 with a Unicode inverted index and weighted BM25.
-- **PageRank** via iterative sparse-graph power iteration with teleportation and dangling-mass redistribution.
-- **Inbound anchor text**, title weighting and a bounded relevance-first authority reranker.
-- **SHA-256 exact text deduplication**, unique URL keys, fragment removal, and transactional index updates.
-- **Polite breadth-first crawler:** one origin and request at a time, configurable delay and fetch budget, Google's open-source robots.txt algorithm via the Rust `robotstxt` port, noindex/nofollow handling, response-size limits and backoff on HTTP 429/503.
-- **Privacy and security defaults:** local-only search server; the API cannot trigger crawls; no application query logging, remote scripts, advertising or tracking; DNS addresses are checked and pinned for a public crawl; cross-origin redirects and credentials are rejected.
-- **Hardware efficiency:** SQLite page cache target of 512 KiB–8 MiB (2 MiB default), on-disk FTS index, bounded response and link extraction, configurable crawl budget, 50,000-document prototype cap, local read-only search interface.
-
-See [architecture and references](docs/architecture.md) for tradeoffs and public research, not claims about Google's proprietary production ranking formula.
-
-## Test and benchmark
-
-```sh
-cargo test --locked
-cargo run --release --locked --example benchmark -- 1000 low
-```
-
-Tests include actual loopback HTTP crawling through robots.txt, conditional recrawls, noindex exclusion, persistent database reopening, anchor retrieval, link rank, duplicate detection, phrase and exclusion queries, indexed-date filters, media indexing, suggestions, spell correction, instant tools, and query escaping. The benchmark uses a synthetic corpus and measures indexing, signal rebuild, database bytes and query latency. GitHub Actions is configured for Windows, Linux and macOS.
-
-## Roadmap
-
-- Distributed frontier, cross-origin discovery with separate robots policies, and adaptive scheduling at scale.
-- Compression, incremental graph processing, sharded/segmented indexes, hardware-specific profiling, measured RAM and power budgets.
-- Language-aware normalization, proximity search, richer autocomplete, broader lexical resources, quality and spam controls, global near-duplicate clustering and optional semantic reranking.
-- Richer image/video indexes, verified news, maps and academic indexes; webmaster tools and distributed serving.
-- Expand the Rattle policy experiment to posting-list, parser, cache and queue invariants after the native proof-check workflow is validated.
+- Read the relevant service README and architecture documentation.
+- Create or select the appropriate service branch before starting work.
+- Submit small, reviewable changes; include runnable code and test evidence.
+- Document security boundaries, data sources and resource measurements.
+- Keep service status and branch links in this README accurate.
+- Report bugs and propose new services through [GitHub Issues](https://github.com/muterornament/Ak-aya/issues).
 
 ## License
 
-MIT. See [LICENSE](LICENSE). Dependencies retain their own licenses. Akṣaya is an independent project, not affiliated with Google.
+Akṣaya is licensed under the [MIT License](LICENSE). Third-party libraries, datasets, models and other resources retain their respective licenses.
+
+---
+
+**Akṣaya — building an independent and united open-source digital ecosystem.**
