@@ -141,7 +141,8 @@ fn read_bounded(response: Response, cap: usize) -> Result<String> {
     if bytes.len() > cap {
         bail!("response exceeds byte budget");
     }
-    Ok(String::from_utf8_lossy(&bytes).into_owned())
+    Ok(String::from_utf8(bytes)
+        .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned()))
 }
 
 fn robot_allowed(robots: &str, url: &Url) -> bool {
@@ -400,7 +401,9 @@ pub fn crawl(index: &mut Index, seed: &str, config: CrawlConfig) -> Result<Crawl
     let mut last_request = Instant::now();
     let mut queue = VecDeque::from([(seed.clone(), 0usize)]);
     let mut discovered = HashSet::from([seed.to_string()]);
-    let frontier_cap = crate::policy::frontier_capacity(config.max_pages as u64) as usize;
+    let profile = index.memory_profile();
+    let frontier_cap = (crate::policy::frontier_capacity(config.max_pages as u64) as usize)
+        .min(profile.frontier_entries());
     let mut stats = CrawlStats::default();
     // Respect declared, same-origin sitemaps; bound nested sitemap discovery.
     let mut maps: VecDeque<_> = crate::sitemap::declared(&robots, &seed)
@@ -589,7 +592,7 @@ pub fn crawl(index: &mut Index, seed: &str, config: CrawlConfig) -> Result<Crawl
             .and_then(|v| v.to_str().ok())
             .filter(|v| v.len() <= 128)
             .map(str::to_owned);
-        let source = match read_bounded(response, MAX_RESPONSE) {
+        let source = match read_bounded(response, profile.document_bytes()) {
             Ok(s) => s,
             Err(e) => {
                 eprintln!("skip {url}: {e}");
@@ -623,6 +626,7 @@ pub fn crawl(index: &mut Index, seed: &str, config: CrawlConfig) -> Result<Crawl
                 },
             }
         };
+        drop(source);
         parsed.metadata.etag = etag;
         parsed.metadata.last_modified = last_modified;
         enqueue_links(

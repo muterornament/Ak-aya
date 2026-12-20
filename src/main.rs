@@ -1,20 +1,31 @@
 use akshaya_search::{
     crawler::{crawl, CrawlConfig},
     index::Index,
+    memory::MemoryProfile,
     web,
 };
 use anyhow::{bail, Context, Result};
 use std::{path::PathBuf, time::Duration};
 
 fn usage() {
-    println!("Akṣaya Search\n\nUsage:\n  akshaya-search [--db PATH] crawl URL [--max-pages N] [--delay-ms N] [--allow-private]\n  akshaya-search [--db PATH] schedule URL [PAGES] [DELAY_MS] [INTERVAL_SEC]\n  akshaya-search [--db PATH] jobs\n  akshaya-search [--db PATH] run-due [MAX_JOBS] [--allow-private]\n  akshaya-search [--db PATH] unschedule ID\n  akshaya-search [--db PATH] search QUERY\n  akshaya-search [--db PATH] serve [127.0.0.1:8080]\n  akshaya-search [--db PATH] stats\n  akshaya-search [--db PATH] evaluate JUDGMENTS.jsonl [K]\n  akshaya-search [--db PATH] backfill-fingerprints [BATCHES]\n  akshaya-search [--db PATH] import-listings FEED.jsonl\n  akshaya-search [--db PATH] local LAT LON RADIUS_KM QUERY\n  akshaya-search [--db PATH] shopping CURRENCY QUERY\n  akshaya-search [--db PATH] check-index\n  akshaya-search [--db PATH] optimize-index\n  akshaya-search [--db PATH] rebuild\n\nDefault database: data/search.sqlite\n--allow-private is for trusted local/operator-controlled seeds only.");
+    println!("Akṣaya Search\n\nUsage:\n  akshaya-search [--db PATH] crawl URL [--max-pages N] [--delay-ms N] [--allow-private]\n  akshaya-search [--db PATH] schedule URL [PAGES] [DELAY_MS] [INTERVAL_SEC]\n  akshaya-search [--db PATH] jobs\n  akshaya-search [--db PATH] run-due [MAX_JOBS] [--allow-private]\n  akshaya-search [--db PATH] unschedule ID\n  akshaya-search [--db PATH] search QUERY\n  akshaya-search [--db PATH] serve [127.0.0.1:8080]\n  akshaya-search [--db PATH] stats\n  akshaya-search [--db PATH] evaluate JUDGMENTS.jsonl [K]\n  akshaya-search [--db PATH] backfill-fingerprints [BATCHES]\n  akshaya-search [--db PATH] import-listings FEED.jsonl\n  akshaya-search [--db PATH] local LAT LON RADIUS_KM QUERY\n  akshaya-search [--db PATH] shopping CURRENCY QUERY\n  akshaya-search [--db PATH] check-index\n  akshaya-search [--db PATH] optimize-index\n  akshaya-search [--db PATH] rebuild\n\nGlobal option: --memory ultra|low|balanced (default low; before command)\nDefault database: data/search.sqlite\n--allow-private is for trusted local/operator-controlled seeds only.");
 }
 fn run() -> Result<()> {
     let mut args = std::env::args().skip(1).peekable();
     let mut path = PathBuf::from("data/search.sqlite");
-    if args.peek().is_some_and(|s| s == "--db") {
-        args.next();
-        path = PathBuf::from(args.next().context("--db needs a path")?);
+    let mut profile = MemoryProfile::default();
+    loop {
+        match args.peek().map(String::as_str) {
+            Some("--db") => {
+                args.next();
+                path = PathBuf::from(args.next().context("--db needs a path")?);
+            }
+            Some("--memory") => {
+                args.next();
+                profile = args.next().context("--memory needs a profile")?.parse()?;
+            }
+            _ => break,
+        }
     }
     let Some(command) = args.next() else {
         usage();
@@ -27,7 +38,7 @@ fn run() -> Result<()> {
     if let Some(dir) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir)?;
     }
-    let mut index = Index::open(&path)?;
+    let mut index = Index::open_with_profile(&path, profile)?;
     match command.as_str() {
         "crawl" => {
             let seed = args.next().context("crawl requires a seed URL")?;
@@ -99,6 +110,7 @@ fn run() -> Result<()> {
         }
         "stats" => {
             println!("Indexed pages: {}", index.count()?);
+            println!("Memory profile: {:?}; SQLite cache target: {} KiB; document response max: {} KiB; frontier max: {}", profile,profile.cache_kib(),profile.document_bytes()/1024,profile.frontier_entries());
         }
         "evaluate" => {
             let path = PathBuf::from(args.next().context("missing judgments file")?);

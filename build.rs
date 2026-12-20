@@ -3,6 +3,21 @@
 use std::{env, fs, path::PathBuf};
 
 fn main() {
+    println!("cargo:rerun-if-changed=native/rank.c");
+    println!("cargo:rerun-if-changed=native/fingerprint.cpp");
+    cc::Build::new()
+        .file("native/rank.c")
+        .opt_level(2)
+        .warnings(true)
+        .compile("ak_rank");
+    cc::Build::new()
+        .cpp(true)
+        .file("native/fingerprint.cpp")
+        .std("c++14")
+        .opt_level(2)
+        .warnings(true)
+        .compile("ak_fingerprint");
+
     const SOURCE: &str = "experimental/rattle/policy/src/lib.rt";
     println!("cargo:rerun-if-changed={SOURCE}");
     println!("cargo:rerun-if-changed=build.rs");

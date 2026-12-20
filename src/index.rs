@@ -1,8 +1,9 @@
+use crate::memory::MemoryProfile;
 use anyhow::{bail, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use std::{collections::HashMap, path::Path, time::Duration};
+use std::{path::Path, time::Duration};
 use url::Url;
 
 pub const MAX_DOCUMENTS: usize = 50_000;
@@ -59,17 +60,27 @@ pub struct Hit {
 
 pub struct Index {
     pub(crate) conn: Connection,
+    profile: MemoryProfile,
 }
 
 impl Index {
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
+        Self::open_with_profile(path, MemoryProfile::default())
+    }
+
+    pub fn memory_profile(&self) -> MemoryProfile {
+        self.profile
+    }
+
+    pub fn open_with_profile(path: impl AsRef<Path>, profile: MemoryProfile) -> Result<Self> {
         let conn = Connection::open(path)?;
         conn.busy_timeout(Duration::from_secs(3))?;
         conn.execute_batch(
             "PRAGMA journal_mode=WAL;
              PRAGMA synchronous=NORMAL;
              PRAGMA foreign_keys=ON;
-             PRAGMA cache_size=-8192;
+             PRAGMA mmap_size=0;
+             PRAGMA cache_spill=ON;
              PRAGMA temp_store=FILE;
              PRAGMA max_page_count=262144;
              CREATE TABLE IF NOT EXISTS pages (
@@ -101,11 +112,18 @@ impl Index {
                INSERT INTO search(rowid,title,body,anchors) VALUES(new.id,new.title,new.body,new.anchors);
              END;"
         )?;
+        conn.pragma_update(None, "cache_size", -profile.cache_kib())?;
+        conn.pragma_update(
+            Some(rusqlite::DatabaseName::Temp),
+            "cache_size",
+            -profile.cache_kib(),
+        )?;
+        conn.set_prepared_statement_cache_capacity(8);
         crate::catalog::schema(&conn)?;
         crate::scheduler::schema(&conn)?;
         crate::ranking::schema(&conn)?;
         crate::vertical::schema(&conn)?;
-        Ok(Self { conn })
+        Ok(Self { conn, profile })
     }
 
     pub fn count(&self) -> Result<usize> {
@@ -180,29 +198,18 @@ impl Index {
 
     /// PageRank over the observed graph, not the global web. Redistributes dangling mass.
     pub fn rebuild_signals(&mut self) -> Result<()> {
+        // One transaction gives all iterations a consistent graph. Only IDs, degree,
+        // two rank vectors, and a fixed batch of pairs are resident in Rust.
+        let tx = self.conn.transaction()?;
         let ids = {
-            let mut stmt = self.conn.prepare("SELECT id FROM pages ORDER BY id")?;
+            let mut stmt = tx.prepare("SELECT id FROM pages ORDER BY id")?;
             let rows = stmt.query_map([], |r| r.get::<_, i64>(0))?;
             rows.collect::<rusqlite::Result<Vec<_>>>()?
         };
         if ids.is_empty() {
             return Ok(());
         }
-        let positions: HashMap<i64, usize> =
-            ids.iter().enumerate().map(|(i, id)| (*id, i)).collect();
-        let mut graph = vec![Vec::new(); ids.len()];
-        {
-            let mut stmt = self.conn.prepare("SELECT e.source,p.id FROM edges e JOIN pages p ON p.url=e.target WHERE e.source<>p.id")?;
-            let rows = stmt.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?;
-            for row in rows {
-                let (source, target) = row?;
-                if let (Some(&a), Some(&b)) = (positions.get(&source), positions.get(&target)) {
-                    graph[a].push(b);
-                }
-            }
-        }
-        let ranks = pagerank(&graph);
-        let tx = self.conn.transaction()?;
+        let ranks = disk_pagerank(&tx, &ids)?;
         {
             let mut update = tx.prepare("UPDATE pages SET authority=?1 WHERE id=?2")?;
             for (i, id) in ids.iter().enumerate() {
@@ -301,6 +308,77 @@ impl Index {
     }
 }
 
+/// Stream edges directly from SQLite, not an O(E) heap adjacency list.
+/// At the 50,000-document cap the four arrays use around 1.34 MiB,
+/// plus the fixed 8 KiB batch and SQLite working memory.
+fn disk_pagerank(conn: &Connection, ids: &[i64]) -> Result<Vec<f64>> {
+    let n = ids.len();
+    if n == 0 {
+        return Ok(Vec::new());
+    }
+    anyhow::ensure!(n <= MAX_DOCUMENTS, "link graph exceeds document budget");
+    let mut degrees = vec![0u32; n];
+    let mut counts = conn.prepare("SELECT e.source, count(*) FROM edges e JOIN pages p ON p.url=e.target WHERE e.source<>p.id GROUP BY e.source")?;
+    let mut rows = counts.query([])?;
+    while let Some(row) = rows.next()? {
+        let source: i64 = row.get(0)?;
+        let i = ids
+            .binary_search(&source)
+            .map_err(|_| anyhow::anyhow!("missing source"))?;
+        degrees[i] = row.get(1)?;
+    }
+    drop(rows);
+    drop(counts);
+    let mut ranks = vec![1.0 / n as f64; n];
+    let mut next = vec![0.0; n];
+    let mut pairs = [[0u32; 2]; 1024];
+    let mut edges = conn.prepare("SELECT e.source,p.id FROM edges e JOIN pages p ON p.url=e.target WHERE e.source<>p.id ORDER BY e.source,e.target")?;
+    for _ in 0..30 {
+        let dangling: f64 = degrees
+            .iter()
+            .zip(&ranks)
+            .filter(|(d, _)| **d == 0)
+            .map(|(_, r)| *r)
+            .sum();
+        next.fill((0.15 + 0.85 * dangling) / n as f64);
+        let mut rows = edges.query([])?;
+        let mut used = 0;
+        let mut cached_source = None;
+        while let Some(row) = rows.next()? {
+            let source: i64 = row.get(0)?;
+            let target: i64 = row.get(1)?;
+            let from = match cached_source {
+                Some((id, pos)) if id == source => pos,
+                _ => {
+                    let pos = ids
+                        .binary_search(&source)
+                        .map_err(|_| anyhow::anyhow!("missing source"))?
+                        as u32;
+                    cached_source = Some((source, pos));
+                    pos
+                }
+            };
+            let to = ids
+                .binary_search(&target)
+                .map_err(|_| anyhow::anyhow!("missing target"))? as u32;
+            pairs[used] = [from, to];
+            used += 1;
+            if used == pairs.len() {
+                crate::native::rank_accumulate(&pairs, &ranks, &degrees, &mut next)?;
+                used = 0;
+            }
+        }
+        crate::native::rank_accumulate(&pairs[..used], &ranks, &degrees, &mut next)?;
+        let change: f64 = next.iter().zip(&ranks).map(|(a, b)| (a - b).abs()).sum();
+        std::mem::swap(&mut ranks, &mut next);
+        if change < 1e-8 {
+            break;
+        }
+    }
+    Ok(ranks)
+}
+
+// Reference implementation retained for callers and parity tests.
 pub fn pagerank(graph: &[Vec<usize>]) -> Vec<f64> {
     let n = graph.len();
     if n == 0 {
@@ -336,6 +414,54 @@ pub fn pagerank(graph: &[Vec<usize>]) -> Vec<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn memory_profiles_and_disk_rank_match_reference() -> Result<()> {
+        for profile in [
+            MemoryProfile::Ultra,
+            MemoryProfile::Low,
+            MemoryProfile::Balanced,
+        ] {
+            let idx = Index::open_with_profile(":memory:", profile)?;
+            let cache: i64 = idx
+                .conn
+                .pragma_query_value(None, "cache_size", |r| r.get(0))?;
+            assert_eq!(cache, -profile.cache_kib());
+            assert_eq!(idx.memory_profile(), profile);
+        }
+        let mut idx = Index::open(":memory:")?;
+        let n = 70;
+        let mut graph = vec![vec![]; n];
+        for i in 0..n {
+            graph[i] = if i == n - 1 {
+                vec![]
+            } else {
+                (0..n).filter(|&j| j != i && j % 3 != i % 3).collect()
+            };
+            idx.upsert(&Page {
+                url: format!("https://example.org/{i}"),
+                title: format!("page {i}"),
+                body: format!("unique test page {i}"),
+                links: graph[i]
+                    .iter()
+                    .map(|j| (format!("https://example.org/{j}"), "link".into()))
+                    .collect(),
+            })?;
+        }
+        idx.rebuild_signals()?;
+        let expected = pagerank(&graph);
+        let mut stmt = idx
+            .conn
+            .prepare("SELECT authority FROM pages ORDER BY id")?;
+        let actual = stmt
+            .query_map([], |r| r.get::<_, f64>(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        assert_eq!(actual.len(), expected.len());
+        for (a, b) in actual.iter().zip(&expected) {
+            assert!((a - b).abs() < 1e-10);
+        }
+        assert!((actual.iter().sum::<f64>() - 1.0).abs() < 1e-9);
+        Ok(())
+    }
     #[test]
     fn rank_preserves_probability_and_rewards_links() {
         let r = pagerank(&[vec![2], vec![2], vec![]]);

@@ -30,7 +30,7 @@ The PageRank graph includes observed links between indexed pages only. Self-link
 
 ## Resource budgets and boundaries
 
-The single-worker crawler has a 1 MiB response cap (512 KiB for robots), 128 KB extracted text, 64 links per page, five discovery hops, a frontier limit of up to 20,000 URLs and a configurable delay of 0.5–60 seconds. A request timeout limits slow responses. SQLite has an approximately 8 MiB page-cache target and maximum page count of 262,144 (about 1 GiB at 4 KiB per page). This is not a hard process-memory or disk quota: SQLite WAL, OS cache, parser allocations, graph rebuild and dependencies add overhead. Link-graph rebuilding is O(V+E) per iteration, and it may become expensive as the corpus grows.
+The single-worker crawler has selectable response caps of 128 KiB, 256 KiB (default) or 1 MiB; robots retain a separate 512 KiB cap. It extracts up to 128 KB text and 64 links per page, five discovery hops, and up to 512, 2,048 or 20,000 frontier entries, with a configurable delay of 0.5–60 seconds. SQLite cache targets are 512 KiB, 2 MiB or 8 MiB, and maximum page count is 262,144 (about 1 GiB at 4 KiB per page). These are not hard process-memory or disk quotas. Link graph rank uses disk-streamed edge batches with O(V) Rust arrays, at the cost of repeated joins and scans. See [memory budgets and benchmark](memory.md).
 
 ## Unified query, catalog and UI
 
@@ -59,3 +59,9 @@ Four resource policies are authored in `experimental/rattle/policy/src/lib.rt`: 
 - Bounded host diversification, explicit indexed-time sort, opt-in small English synonym dictionary, and multiword spelling suggestions. Offline relevance evaluation reports nDCG, reciprocal-rank and recall over graded judgments.
 - Separate structured FTS5 listing index for operator-supplied places/products; transactional bounded ingestion (4 MiB, 10,000 rows per feed, 50,000 total records). Local search uses great-circle distance on a capped lexical/latitude candidate pool; shopping compares integer prices only within one currency. Both return source and observation time.
 - Index maintenance uses SQLite quick_check, FTS5 external-content integrity checks and segment optimization.
+
+## Native memory-sensitive kernels (v0.4.0)
+
+Rust owns all data at the FFI boundary. `native/rank.c` validates dense link indices and updates borrowed rank arrays, up to 1,024 edges per call; `native/fingerprint.cpp` sorts borrowed, bounded u64 shingle hashes and counts signed bit votes. No allocation or exception is intended to cross the C ABI. Tests check native boundary rejection, PageRank parity with the Rust reference graph across multiple edge batches, stored SimHash compatibility with multilingual tokens, profile cache sizes, oversized-page rejection and existing end-to-end features. The native code is not formally verified.
+
+SQLite page-cache configuration follows its [PRAGMA cache_size documentation](https://sqlite.org/pragma.html#pragma_cache_size); it is a suggested maximum, not a universal memory cap.

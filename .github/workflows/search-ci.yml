@@ -25,4 +25,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo run --locked --release --example benchmark -- 1000
+      - run: cargo build --locked --release --example benchmark
+      - run: cc -O2 -Wall -Wextra -Werror scripts/measure-rss.c -o /tmp/akshaya-measure-rss
+      - run: |
+          for profile in ultra low balanced; do
+            echo "Memory profile: $profile"
+            /tmp/akshaya-measure-rss target/release/examples/benchmark 1000 "$profile"
+          done

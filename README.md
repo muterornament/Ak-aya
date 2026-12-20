@@ -6,7 +6,7 @@ This branch contains the integrated implementation of the Akṣaya search engine
 
 ## Quick start
 
-Install stable Rust and a C compiler (SQLite is bundled). Run these commands from the root of the `akshaya-search` branch:
+Install stable Rust, a C compiler and a C++14 compiler (SQLite is bundled). Run these commands from the root of the `akshaya-search` branch:
 
 ```sh
 cargo build --release --locked
@@ -59,6 +59,32 @@ GET /api/v1/search?q=rust&tab=articles
 GET /api/v1/instant?q=45%20*%2018
 ```
 
+## v0.4.0 — low-memory native engine
+
+Rust remains the runtime for safe ownership, networking, indexing, query handling and storage. C performs allocation-free PageRank accumulation in fixed batches. C++ performs in-place SimHash sorting and voting. The C ABI passes borrowed, length-checked arrays; Rust owns their allocation and lifetime. SQLite is already native C. Rattle remains an optional policy/proof workstream; no Rattle compiler or proof runtime is required to search.
+
+| Profile | SQLite main page-cache target | Page response cap | Frontier entry cap |
+| --- | ---: | ---: | ---: |
+| `ultra` | 512 KiB | 128 KiB | 512 |
+| `low` (default) | 2 MiB | 256 KiB | 2,048 |
+| `balanced` | 8 MiB | 1 MiB | 20,000 |
+
+```sh
+cargo run --release --locked -- --memory ultra serve
+cargo run --release --locked -- --memory low crawl https://www.rust-lang.org/ --max-pages 30
+cargo run --release --locked -- --memory balanced rebuild
+cargo run --release --locked -- --memory ultra stats
+```
+
+The memory argument precedes the command; it can be combined with `--db PATH` in either order. All profiles share the same database schema, ranking math and fingerprint representation. Lower crawl budgets can skip larger pages entirely or reduce discovered URLs; use balanced for broader coverage. Robots and sitemap caps remain independent (512 KiB and 1 MiB) to avoid unsafe truncation. Cache targets are not hard process RSS limits: parser/TLS allocations, OS caches, SQLite auxiliary caches and FTS buffers still consume memory.
+
+- Link ranking streams the existing SQLite edge table in 1,024-edge batches. No per-edge heap adjacency list is needed; at the 50,000-page prototype cap the rank arrays occupy about 1.34 MiB plus an 8 KiB batch and SQLite working memory. Repeated scans trade disk/CPU time for memory.
+- SimHash uses three reusable word buffers and at most 4,094 packed shingle hashes (approximately 32 KiB), with in-place C++ sorting. Reference tests verify compatibility with v0.3.0 fingerprints.
+- Fingerprint backfill loads one body at a time; local search keeps at most 100 nearest candidate IDs instead of retaining all matched descriptions; listing ingestion streams bounded JSONL lines.
+- Low/ultra disable memory-mapped database I/O, use a small prepared-statement cache and allow disk-backed temporary storage. These settings are also applied in balanced.
+
+See [memory benchmarks and tradeoffs](docs/memory.md).
+
 ## v0.3.0 — crawler, ranking and structured search engines
 
 | Command | Operation |
@@ -107,7 +133,7 @@ The ordinary Cargo build compiles the same Rust-compatible function bodies throu
 - **SHA-256 exact text deduplication**, unique URL keys, fragment removal, and transactional index updates.
 - **Polite breadth-first crawler:** one origin and request at a time, configurable delay and fetch budget, Google's open-source robots.txt algorithm via the Rust `robotstxt` port, noindex/nofollow handling, response-size limits and backoff on HTTP 429/503.
 - **Privacy and security defaults:** local-only search server; the API cannot trigger crawls; no application query logging, remote scripts, advertising or tracking; DNS addresses are checked and pinned for a public crawl; cross-origin redirects and credentials are rejected.
-- **Hardware efficiency:** SQLite page cache target of 8 MiB, on-disk FTS index, bounded response and link extraction, configurable crawl budget, 50,000-document prototype cap, local read-only search interface.
+- **Hardware efficiency:** SQLite page cache target of 512 KiB–8 MiB (2 MiB default), on-disk FTS index, bounded response and link extraction, configurable crawl budget, 50,000-document prototype cap, local read-only search interface.
 
 See [architecture and references](docs/architecture.md) for tradeoffs and public research, not claims about Google's proprietary production ranking formula.
 
@@ -115,7 +141,7 @@ See [architecture and references](docs/architecture.md) for tradeoffs and public
 
 ```sh
 cargo test --locked
-cargo run --release --locked --example benchmark -- 1000
+cargo run --release --locked --example benchmark -- 1000 low
 ```
 
 Tests include actual loopback HTTP crawling through robots.txt, conditional recrawls, noindex exclusion, persistent database reopening, anchor retrieval, link rank, duplicate detection, phrase and exclusion queries, indexed-date filters, media indexing, suggestions, spell correction, instant tools, and query escaping. The benchmark uses a synthetic corpus and measures indexing, signal rebuild, database bytes and query latency. GitHub Actions is configured for Windows, Linux and macOS.

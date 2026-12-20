@@ -1,5 +1,8 @@
 //! Small deterministic synthetic workload; not a global web-search benchmark.
-use akshaya_search::index::{Index, Page};
+use akshaya_search::{
+    index::{Index, Page},
+    memory::MemoryProfile,
+};
 use std::time::Instant;
 
 fn main() -> anyhow::Result<()> {
@@ -9,6 +12,11 @@ fn main() -> anyhow::Result<()> {
         .transpose()?
         .unwrap_or(1000)
         .clamp(1, 10_000);
+    let profile: MemoryProfile = std::env::args()
+        .nth(2)
+        .map(|s| s.parse())
+        .transpose()?
+        .unwrap_or_default();
     let path = std::env::temp_dir().join(format!(
         "akshaya-bench-{}-{}.sqlite",
         std::process::id(),
@@ -16,7 +24,7 @@ fn main() -> anyhow::Result<()> {
             .duration_since(std::time::UNIX_EPOCH)?
             .as_nanos()
     ));
-    let mut index = Index::open(&path)?;
+    let mut index = Index::open_with_profile(&path, profile)?;
     let start = Instant::now();
     for i in 0..count {
         index.upsert(&Page {

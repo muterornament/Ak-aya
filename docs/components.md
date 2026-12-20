@@ -4,9 +4,9 @@ All component branches are workstreams derived from the integrated `akshaya-sear
 
 | Branch | Scope | Current baseline |
 | --- | --- | --- |
-| [akshaya-search-crawler](https://github.com/muterornament/Ak-aya/tree/akshaya-search-crawler) | Crawling, frontier, robots, conditional HTTP, discovery | Persistent scheduler, bounded sitemaps, same-origin redirects and retries |
-| [akshaya-search-indexer](https://github.com/muterornament/Ak-aya/tree/akshaya-search-indexer) | Storage, indexing, metadata, content formats and previews | FTS5 HTML/text, media, listing index and integrity maintenance |
-| [akshaya-search-ranking](https://github.com/muterornament/Ak-aya/tree/akshaya-search-ranking) | BM25, PageRank, quality evaluation and ranking signals | BM25, PageRank, SimHash, diversity and nDCG/MRR/recall evaluation |
+| [akshaya-search-crawler](https://github.com/muterornament/Ak-aya/tree/akshaya-search-crawler) | Crawling, frontier, robots, conditional HTTP, discovery | Persistent scheduler, bounded sitemaps, same-origin redirects, retries and low-memory crawl budgets |
+| [akshaya-search-indexer](https://github.com/muterornament/Ak-aya/tree/akshaya-search-indexer) | Storage, indexing, metadata, content formats and previews | FTS5 HTML/text, media, listing index, integrity maintenance and selectable cache targets |
+| [akshaya-search-ranking](https://github.com/muterornament/Ak-aya/tree/akshaya-search-ranking) | BM25, PageRank, quality evaluation and ranking signals | BM25, C streamed PageRank, C++ SimHash, diversity and nDCG/MRR/recall evaluation |
 | [akshaya-search-query](https://github.com/muterornament/Ak-aya/tree/akshaya-search-query) | Operators, search suggestions, spell correction, filters | Operators, multiword correction, opt-in synonym expansion |
 | [akshaya-search-language](https://github.com/muterornament/Ak-aya/tree/akshaya-search-language) | Language detection, normalization, transliteration, translation, synonyms | Unicode foundation, opt-in English synonym set; advanced processing planned |
 | [akshaya-search-serp](https://github.com/muterornament/Ak-aya/tree/akshaya-search-serp) | Rich results, snippets, sitelinks, related search, featured answers, knowledge graph | Highlighting, indexed sitelinks, related terms, labeled source excerpts |
@@ -21,7 +21,7 @@ All component branches are workstreams derived from the integrated `akshaya-sear
 | [akshaya-search-ai](https://github.com/muterornament/Ak-aya/tree/akshaya-search-ai) | Semantic retrieval, QA, AI overview and citations | Labeled extractive previews; AI models and grounded generation planned |
 | [akshaya-search-rattle](https://github.com/muterornament/Ak-aya/tree/akshaya-search-rattle) | Rattle and AnTT policies, portable body projection, optional proof build | Runtime policy source integrated and tested; proof build unvalidated |
 
-The v0.3.0 integrated snapshot is shared by the crawler, indexer, ranking, query, language, local, shopping and Rattle workstreams. Other workstreams can sync the shared base as needed.
+The v0.4.0 integrated snapshot is shared across the component workstreams. The native C/C++ kernels and low-memory profiles are common infrastructure, not independently deployed services.
 
 ## Ownership and merge policy
 

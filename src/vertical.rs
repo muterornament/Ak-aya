@@ -3,7 +3,11 @@ use crate::index::Index;
 use anyhow::{bail, Context, Result};
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
-use std::{fs::File, io::Read, path::Path};
+use std::{
+    fs::File,
+    io::{BufRead, BufReader, Read},
+    path::Path,
+};
 use url::Url;
 
 const MAX_ROWS: usize = 10_000;
@@ -129,18 +133,32 @@ fn expression(q: &str) -> Result<String> {
 impl Index {
     /// Atomic bounded JSONL ingestion, never fetches remote URLs.
     pub fn import_listings(&mut self, path: impl AsRef<Path>) -> Result<usize> {
-        let mut bytes = Vec::new();
-        File::open(path)?
-            .take((MAX_BYTES + 1) as u64)
-            .read_to_end(&mut bytes)?;
-        if bytes.len() > MAX_BYTES {
-            bail!("listing feed exceeds 4 MiB");
-        }
-        let data = std::str::from_utf8(&bytes)?;
+        const MAX_LINE: usize = 64 * 1024;
+        let mut reader =
+            BufReader::with_capacity(8192, File::open(path)?.take((MAX_BYTES + 1) as u64));
         let tx = self.conn.transaction()?;
         let mut count = 0;
-        for (i, line) in data.lines().enumerate() {
-            if line.trim().is_empty() {
+        let mut line = Vec::new();
+        let mut total_bytes = 0;
+        let mut i = 0;
+        loop {
+            line.clear();
+            let read = (&mut reader)
+                .take((MAX_LINE + 1) as u64)
+                .read_until(b'\n', &mut line)?;
+            if read == 0 {
+                break;
+            }
+            total_bytes += read;
+            i += 1;
+            if total_bytes > MAX_BYTES {
+                bail!("listing feed exceeds 4 MiB");
+            }
+            if read > MAX_LINE {
+                bail!("listing line {i} exceeds 64 KiB");
+            }
+            let text = std::str::from_utf8(&line)?;
+            if text.trim().is_empty() {
                 continue;
             }
             count += 1;
@@ -148,8 +166,8 @@ impl Index {
                 bail!("listing feed exceeds {MAX_ROWS} records");
             }
             let l: Listing =
-                serde_json::from_str(line).with_context(|| format!("listing line {}", i + 1))?;
-            validate(&l).with_context(|| format!("listing line {}", i + 1))?;
+                serde_json::from_str(text).with_context(|| format!("listing line {i}"))?;
+            validate(&l).with_context(|| format!("listing line {i}"))?;
             tx.execute("INSERT INTO listings(kind,external_id,source_url,title,description,observed_at,latitude,longitude,currency,price_minor)
                 VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)
                 ON CONFLICT(kind,source_url,external_id) DO UPDATE SET title=excluded.title,description=excluded.description,
@@ -178,25 +196,43 @@ impl Index {
         }
         let expr = expression(q)?;
         let bound = (radius / 6371.0088).to_degrees();
-        let mut stmt = self.conn.prepare("SELECT l.kind,l.external_id,l.source_url,l.title,l.description,l.observed_at,l.latitude,l.longitude,l.currency,l.price_minor
+        // Keep only the nearest K (distance, ID) pairs. Full descriptions are
+        // loaded for the selected rows, never the entire 5,000-row candidate pool.
+        let mut stmt = self.conn.prepare("SELECT l.id,l.latitude,l.longitude
             FROM listings_fts JOIN listings l ON l.id=listings_fts.rowid WHERE listings_fts MATCH ?1 AND l.kind='place'
             AND l.latitude BETWEEN ?2 AND ?3 ORDER BY bm25(listings_fts,5,1),l.id LIMIT 5000")?;
-        let mut hits = Vec::new();
-        for result in stmt.query_map(params![expr, lat - bound, lat + bound], read_listing)? {
-            let listing = result?;
-            let (Some(a), Some(b)) = (listing.latitude, listing.longitude) else {
-                continue;
-            };
+        let limit = limit.clamp(1, 100);
+        let mut nearest: Vec<(f64, i64)> = Vec::with_capacity(limit + 1);
+        let rows = stmt.query_map(params![expr, lat - bound, lat + bound], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, f64>(1)?,
+                r.get::<_, f64>(2)?,
+            ))
+        })?;
+        for row in rows {
+            let (id, a, b) = row?;
             let km = distance(lat, lon, a, b);
-            if km <= radius {
-                hits.push(ListingHit {
-                    listing,
-                    distance_km: Some(km),
-                });
+            if km > radius {
+                continue;
+            }
+            let pos = nearest.partition_point(|(d, _)| *d <= km);
+            if pos < limit {
+                nearest.insert(pos, (km, id));
+                if nearest.len() > limit {
+                    nearest.pop();
+                }
             }
         }
-        hits.sort_by(|a, b| a.distance_km.unwrap().total_cmp(&b.distance_km.unwrap()));
-        hits.truncate(limit.clamp(1, 100));
+        let mut fetch=self.conn.prepare("SELECT kind,external_id,source_url,title,description,observed_at,latitude,longitude,currency,price_minor FROM listings WHERE id=?1")?;
+        let mut hits = Vec::with_capacity(nearest.len());
+        for (km, id) in nearest {
+            let listing = fetch.query_row([id], read_listing)?;
+            hits.push(ListingHit {
+                listing,
+                distance_km: Some(km),
+            });
+        }
         Ok(hits)
     }
     /// Only compares the same currency; prices are integer minor units, not live quotes.

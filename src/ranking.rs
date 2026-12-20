@@ -28,44 +28,36 @@ fn fnv(bytes: impl IntoIterator<Item = u8>) -> u64 {
     hash ^ (hash >> 33)
 }
 pub fn fingerprint(text: &str) -> Option<Fingerprint> {
-    let words: Vec<String> = text
-        .split_whitespace()
-        .filter_map(|w| {
-            let word: String = w
-                .chars()
+    // Maintain only the last three normalized words and a packed u64 shingle
+    // buffer. No Vec<String> or hash table proportional to document length.
+    let mut recent = [String::new(), String::new(), String::new()];
+    let mut hashes = Vec::new();
+    let mut words = 0;
+    for word in text.split_whitespace() {
+        let slot = words % 3;
+        recent[slot].clear();
+        recent[slot].extend(
+            word.chars()
                 .filter(|c| c.is_alphanumeric())
                 .take(64)
-                .flat_map(char::to_lowercase)
-                .collect();
-            (!word.is_empty()).then_some(word)
-        })
-        .take(MAX_WORDS)
-        .collect();
-    if words.len() < 32 {
-        return None;
-    }
-    let mut voters = [0i32; 64];
-    let mut unique = HashSet::new();
-    for gram in words.windows(3) {
-        let hash = fnv(gram.iter().flat_map(|w| w.bytes().chain([255])));
-        if !unique.insert(hash) {
+                .flat_map(char::to_lowercase),
+        );
+        if recent[slot].is_empty() {
             continue;
         }
-        for (bit, vote) in voters.iter_mut().enumerate() {
-            *vote += if hash & (1u64 << bit) != 0 { 1 } else { -1 };
+        words += 1;
+        if words >= 3 {
+            let hash = fnv((0..3).flat_map(|i| recent[(words + i) % 3].bytes().chain([255])));
+            hashes.push(hash);
+        }
+        if words >= MAX_WORDS {
+            break;
         }
     }
-    if unique.len() < 24 {
+    if words < 32 {
         return None;
     }
-    let bits = voters
-        .iter()
-        .enumerate()
-        .fold(0u64, |a, (i, v)| if *v > 0 { a | (1u64 << i) } else { a });
-    Some(Fingerprint {
-        bits,
-        words: words.len(),
-    })
+    crate::native::simhash(&mut hashes).map(|bits| Fingerprint { bits, words })
 }
 pub fn near(a: Fingerprint, b: Fingerprint) -> bool {
     let (small, large) = (a.words.min(b.words), a.words.max(b.words));
@@ -86,15 +78,15 @@ impl Index {
     /// Bounded explicit migration of pages created before v0.3.
     pub fn backfill_fingerprints(&mut self, limit: usize) -> Result<usize> {
         let missing = {
-            let mut stmt=self.conn.prepare("SELECT p.id,p.body FROM pages p LEFT JOIN fingerprints f ON f.page_id=p.id WHERE f.page_id IS NULL ORDER BY p.id LIMIT ?1")?;
-            let rows = stmt.query_map([limit.clamp(1, 256) as i64], |r| {
-                Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
-            })?;
+            let mut stmt=self.conn.prepare("SELECT p.id FROM pages p LEFT JOIN fingerprints f ON f.page_id=p.id WHERE f.page_id IS NULL ORDER BY p.id LIMIT ?1")?;
+            let rows = stmt.query_map([limit.clamp(1, 256) as i64], |r| r.get::<_, i64>(0))?;
             rows.collect::<rusqlite::Result<Vec<_>>>()?
         };
         let tx = self.conn.transaction()?;
-        for (id, body) in &missing {
-            write_fingerprint(&tx, *id, body)?;
+        for id in &missing {
+            let body: String =
+                tx.query_row("SELECT body FROM pages WHERE id=?1", [id], |r| r.get(0))?;
+            write_fingerprint(&tx, *id, &body)?;
         }
         tx.commit()?;
         Ok(missing.len())
@@ -254,6 +246,57 @@ pub fn evaluate(index: &Index, path: &Path, k: usize) -> Result<QualityReport> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn compact_fingerprint_is_compatible_with_v030() {
+        fn reference(text: &str) -> Option<Fingerprint> {
+            let words: Vec<String> = text
+                .split_whitespace()
+                .filter_map(|w| {
+                    let word: String = w
+                        .chars()
+                        .filter(|c| c.is_alphanumeric())
+                        .take(64)
+                        .flat_map(char::to_lowercase)
+                        .collect();
+                    (!word.is_empty()).then_some(word)
+                })
+                .take(MAX_WORDS)
+                .collect();
+            if words.len() < 32 {
+                return None;
+            }
+            let hashes: HashSet<_> = words
+                .windows(3)
+                .map(|g| fnv(g.iter().flat_map(|w| w.bytes().chain([255]))))
+                .collect();
+            if hashes.len() < 24 {
+                return None;
+            }
+            let mut bits = 0;
+            for b in 0..64 {
+                if hashes.iter().filter(|h| **h & (1u64 << b) != 0).count() * 2 > hashes.len() {
+                    bits |= 1u64 << b;
+                }
+            }
+            Some(Fingerprint {
+                bits,
+                words: words.len(),
+            })
+        }
+        let mixed = (0..5000)
+            .map(|i| format!("தமிழ் Akṣaya-{i} !!! हिंदी ÉCOLE"))
+            .collect::<Vec<_>>()
+            .join(" ");
+        for text in [
+            "short text",
+            &mixed,
+            "a a a a a a",
+            &"alpha beta gamma ".repeat(1000),
+        ] {
+            let pair = |f: Fingerprint| (f.bits, f.words);
+            assert_eq!(fingerprint(text).map(pair), reference(text).map(pair));
+        }
+    }
     #[test]
     fn simhash_and_quality() {
         let a = (0..400)
