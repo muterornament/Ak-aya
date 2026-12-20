@@ -19,6 +19,9 @@ All component branches are workstreams derived from the integrated `akshaya-sear
 | [akshaya-search-privacy](https://github.com/muterornament/Ak-aya/tree/akshaya-search-privacy) | Privacy, settings, accessibility, history, collections and page previews | Local opt-in history/saving, dark theme, previews respecting directives |
 | [akshaya-search-safety](https://github.com/muterornament/Ak-aya/tree/akshaya-search-safety) | SafeSearch, malicious URL and spam mitigation, auditability | Fetch safeguards and no automatic external media requests; classification planned |
 | [akshaya-search-ai](https://github.com/muterornament/Ak-aya/tree/akshaya-search-ai) | Semantic retrieval, QA, AI overview and citations | Labeled extractive previews; AI models and grounded generation planned |
+| [akshaya-search-rattle](https://github.com/muterornament/Ak-aya/tree/akshaya-search-rattle) | Rattle and AnTT policies, portable body projection, optional proof build | Runtime policy source integrated and tested; proof build unvalidated |
+
+The Rattle branch begins with the policy integration commit. Previously created component branches retain their own baseline and can sync from the integration branch as needed.
 
 ## Ownership and merge policy
 
@@ -29,6 +32,7 @@ All component branches are workstreams derived from the integrated `akshaya-sear
 - SERP and verticals own presentation/API contracts in `src/web.rs` and metadata extensions; unsupported domains are not shown as live results.
 - Instant owns `src/instant.rs` and new provider adapters; local tools should work offline and live responses must carry source/time.
 - Privacy and safety own opt-in browser storage, content controls, network safeguards and tests; default privacy is preserved.
+- Rattle owns deterministic bounded policy functions under `experimental/rattle/` and their formal contracts; no unproved code is used as a production verification boundary. Keep Cargo builds portable and check proof status independently.
 - AI owns opt-in model adapters and evaluation; cite indexed sources, do not fabricate answers, and make model cost/budgets explicit.
 
 Component workstreams share code and sometimes touch the same modules. Open focused pull requests, review conflicts, and periodically sync with `akshaya-search`. The automatic full CI matrix runs on the integration branch and pull requests to it. Avoid creating a complete build matrix for each initially identical branch.

@@ -296,7 +296,7 @@ fn handle(index: &Index, target: &str, method: &Method) -> Result<(u16, &'static
     if q.chars().count() > 512 {
         return Ok((400, TEXT, "Query too long".into()));
     }
-    let limit = param("limit").parse::<usize>().unwrap_or(20).clamp(1, 50);
+    let limit = crate::policy::result_limit(param("limit").parse::<u64>().unwrap_or(20)) as usize;
     let processed = if matches!(past.as_str(), "hour" | "day" | "week" | "month" | "year") {
         format!("{q} past:{past}")
     } else {

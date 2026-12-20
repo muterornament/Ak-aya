@@ -7,4 +7,5 @@ pub const USER_AGENT: &str = "AkshayaBot/0.2 (+https://github.com/muterornament/
 
 pub mod catalog;
 pub mod instant;
+pub mod policy;
 pub mod query;

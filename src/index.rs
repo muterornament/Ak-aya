@@ -235,7 +235,7 @@ impl Index {
             return Ok(Vec::new());
         }
         let count = self.count()?.max(1) as f64;
-        let limit = limit.clamp(1, 50);
+        let limit = crate::policy::result_limit(limit as u64) as usize;
         let mut stmt=self.conn.prepare(
             "SELECT p.url,p.title,CASE WHEN COALESCE(m.snippet_allowed,1)=1 THEN snippet(search,1,char(1),char(2),' … ',29) ELSE '' END,
              -bm25(search,5.0,1.0,1.5),p.authority,COALESCE(m.indexed_at,0),COALESCE(m.filetype,'html')
@@ -256,7 +256,7 @@ impl Index {
                 q.before,
                 q.past_seconds,
                 articles,
-                (limit * 5) as i64
+                crate::policy::candidate_window(limit as u64) as i64
             ],
             |r| {
                 let lexical: f64 = r.get(3)?;

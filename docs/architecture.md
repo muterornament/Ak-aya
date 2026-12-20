@@ -38,6 +38,10 @@ The query parser builds escaped FTS phrases and AND/NOT expressions, applies bou
 
 The server delivers same-origin HTML, stylesheet and JavaScript, with a restrictive content security policy. Media results link to media and source pages without loading remote assets. The frontend's saved pages/history are opt-in localStorage. The instant parser uses a bounded arithmetic grammar rather than evaluating arbitrary code. See the [feature matrix](feature-matrix.md) for the exact boundaries.
 
+## Rattle policy workstream
+
+Three resource policies are authored in `experimental/rattle/policy/src/lib.rt`: result limits, candidate-window size and frontier capacity. Cargo generates the ordinary Rust-compatible bodies without proof clauses and compiles them with rustc; the optional proof checker is a separate experiment using a pinned upstream Rattle toolchain. See [Rattle integration and trust boundaries](../experimental/rattle/README.md). The portable runtime is tested, not formally verified.
+
 ## Current limitations
 
 - Sequential and single-origin per crawl; no recursive redirects, sitemap parser, JavaScript rendering, authentication or recrawl automation.

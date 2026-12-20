@@ -185,7 +185,7 @@ impl Index {
                 q.after,
                 q.before,
                 q.past_seconds,
-                limit.clamp(1, 50) as i64
+                crate::policy::result_limit(limit as u64) as i64
             ],
             |r| {
                 Ok(MediaHit {

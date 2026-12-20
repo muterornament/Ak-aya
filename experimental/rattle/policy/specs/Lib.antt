@@ -1,0 +1,8 @@
+-- SPDX-License-Identifier: MIT
+-- Mathematical definition of the result count clamp.
+from Prim.Native.Nat use ℕ
+from native.Bool use ltb
+from std.Bool use cond
+
+abbrev pub clamped_limit : ℕ → ℕ
+clamped_limit n = cond (ltb n 1) 1 (cond (ltb 50 n) 50 n)

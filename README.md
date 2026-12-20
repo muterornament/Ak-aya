@@ -59,6 +59,12 @@ GET /api/v1/search?q=rust&tab=articles
 GET /api/v1/instant?q=45%20*%2018
 ```
 
+## Rattle language integration
+
+Akṣaya's deterministic result-window and crawl-frontier policies are now authored in Anthropic's Rattle language with AnTT contracts. [Original Rattle source, specs, proofs and build guide](experimental/rattle/README.md) · [Rattle workstream](https://github.com/muterornament/Ak-aya/tree/akshaya-search-rattle).
+
+The ordinary Cargo build compiles the same Rust-compatible function bodies through a restricted source projection, keeping Windows, macOS and Linux support without needing the Rattle compiler. The portable runtime is tested; formal proof checking and native Rattle execution remain pending, and Rattle is not relied upon for production security claims.
+
 ## Technology and methods
 
 - **Rust** core runtime; embedded SQLite FTS5 with a Unicode inverted index and weighted BM25.
@@ -86,7 +92,7 @@ Tests include actual loopback HTTP crawling through robots.txt, conditional recr
 - Compression, incremental graph processing, sharded/segmented indexes, hardware-specific profiling, measured RAM and power budgets.
 - Language-aware normalization, proximity search, multiword spelling correction, richer autocomplete, quality and spam controls, near-duplicate clustering and optional semantic reranking.
 - Richer image/video indexes, verified news, maps and academic indexes; webmaster tools and distributed serving.
-- Rattle experiments in isolated verification modules after its toolchain and integration requirements are validated.
+- Expand the Rattle policy experiment to posting-list, parser, cache and queue invariants after the native proof-check workflow is validated.
 
 ## License
 

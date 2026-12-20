@@ -359,7 +359,7 @@ pub fn crawl(index: &mut Index, seed: &str, config: CrawlConfig) -> Result<Crawl
     let mut last_request = Instant::now();
     let mut queue = VecDeque::from([(seed.clone(), 0usize)]);
     let mut discovered = HashSet::from([seed.to_string()]);
-    let frontier_cap = config.max_pages.saturating_mul(4).min(20_000);
+    let frontier_cap = crate::policy::frontier_capacity(config.max_pages as u64) as usize;
     let mut stats = CrawlStats::default();
     while let Some((url, depth)) = queue.pop_front() {
         if stats.attempted >= config.max_pages {
