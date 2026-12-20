@@ -1,0 +1,183 @@
+# Akṣaya
+
+**One open ecosystem. Independent services. Efficient computing.**
+
+Akṣaya is an open-source initiative to develop an independent alternative to the major services of the Google ecosystem. Our goal is not to copy proprietary products or rely on their search APIs, but to build interoperable alternatives using publicly documented research, open standards and transparent engineering.
+
+The project is designed around privacy, low resource consumption, broad hardware compatibility, self-hosting and a unified experience. Individuals should be able to run a small deployment on existing hardware, while communities and organizations can operate larger deployments as demand grows.
+
+[Search engine](https://github.com/muterornament/Ak-aya/tree/akshaya-search) · [Service roadmap](#service-roadmap) · [Architecture](#unified-architecture) · [Contributing](#contributing) · [License](LICENSE)
+
+## Project status
+
+Akṣaya is in early development. **Akṣaya Search v0.1.0** is the first working service. Everything else in the roadmap below is proposed; individual services will only be marked implemented after they have runnable code and verified tests.
+
+## The Akṣaya ecosystem
+
+This repository is the central home for all Akṣaya projects. Each service has (or will have) its own development branch, with **main** serving as the shared directory, architecture reference and eventual integration/release entry point.
+
+### Available services
+
+| Service | Purpose | Development |
+| --- | --- | --- |
+| [Akṣaya Search](https://github.com/muterornament/Ak-aya/tree/akshaya-search) | Independent crawling, indexing, ranking and web search | **Working prototype** · [CI](https://github.com/muterornament/Ak-aya/actions/workflows/search-ci.yml?query=branch%3Aakshaya-search) |
+
+Search already includes a Rust HTTP crawler, robots.txt handling, SQLite FTS5 inverted indexing, BM25, PageRank, anchor-text scoring, exact duplicate detection, a command-line interface, a browser interface and a read-only JSON API. Its scope is a single-node prototype, not global web coverage.
+
+### Service roadmap
+
+The following branch names are reserved conventions for planned development. They are shown as names rather than links until the corresponding branch actually exists.
+
+| Service | Intended role | Proposed branch |
+| --- | --- | --- |
+| **Akṣaya Core** | Shared runtime, configuration, resource budgeting, service discovery and integration contracts | `akshaya-core` |
+| **Akṣaya Accounts** | Unified sign-in, identity, permissions and account management | `akshaya-accounts` |
+| **Akṣaya Gateway** | Shared service routing, authenticated APIs and request limits | `akshaya-gateway` |
+| **Akṣaya Images** | Independent image indexing and discovery | `akshaya-images` |
+| **Akṣaya Maps** | Open geographic data, map rendering, geocoding and routing | `akshaya-maps` |
+| **Akṣaya Mail** | Standards-based email, mailbox management and webmail | `akshaya-mail` |
+| **Akṣaya Drive** | File storage, synchronization, sharing and versioning | `akshaya-drive` |
+| **Akṣaya Office** | Documents, spreadsheets and presentations | `akshaya-office` |
+| **Akṣaya Calendar** | Scheduling, reminders and calendar synchronization | `akshaya-calendar` |
+| **Akṣaya Contacts** | Address books and contact synchronization | `akshaya-contacts` |
+| **Akṣaya Browser** | Resource-conscious web browser and privacy controls | `akshaya-browser` |
+| **Akṣaya Video** | Video publishing, discovery and adaptive streaming | `akshaya-video` |
+| **Akṣaya News** | News aggregation, source discovery and topical search | `akshaya-news` |
+| **Akṣaya Photos** | Local and hosted photo libraries and search | `akshaya-photos` |
+| **Akṣaya Translate** | Local and hosted multilingual translation | `akshaya-translate` |
+| **Akṣaya Scholar** | Research papers, scholarly metadata and citations | `akshaya-scholar` |
+| **Akṣaya AI** | Optional local and hosted AI, models and model-serving interfaces | `akshaya-ai` |
+| **Akṣaya DNS** | Standards-based DNS resolution and caching | `akshaya-dns` |
+| **Akṣaya Cloud** | Self-hosted and distributed compute, storage and deployment tools | `akshaya-cloud` |
+| **Akṣaya Meet** | Audio, video meetings and real-time collaboration | `akshaya-meet` |
+| **Akṣaya Portal** | Unified service dashboard and navigation | `akshaya-portal` |
+
+All roadmap services are **planned**, not shipped. This list may evolve as the project grows.
+
+## Unified architecture
+
+The intended architecture allows each service to run independently while participating in the same ecosystem through versioned interfaces. Search should continue to work without requiring accounts, AI, cloud infrastructure or other optional services.
+
+```mermaid
+flowchart TB
+    U[Users and external applications] --> P[Akṣaya Portal - planned]
+    U --> G[Akṣaya Gateway - planned]
+    P --> G
+    G --> S[Akṣaya Search - prototype]
+    G --> I[Images / Maps / News / Scholar]
+    G --> W[Mail / Drive / Office / Calendar / Contacts]
+    G --> M[Video / Photos / Meet]
+    G --> A[Translate / AI]
+    G --> ID[Accounts - planned]
+    S -. optional integration .-> C[Akṣaya Core - planned]
+    I -.-> C
+    W -.-> C
+    M -.-> C
+    A -.-> C
+    ID -.-> C
+    C --> H[Local hardware or Akṣaya Cloud - planned]
+```
+
+Except for the standalone Search prototype, this diagram represents a **target architecture**, not an already running deployment.
+
+### Shared service contracts
+
+- **Identity:** interoperable authentication and authorization, with optional anonymous access where appropriate. Use established protocols such as OAuth 2.0 and OpenID Connect rather than inventing new cryptography.
+- **APIs:** versioned HTTP interfaces, machine-readable schemas, consistent errors and health endpoints. Internal transport may evolve to gRPC or asynchronous events where justified.
+- **Data:** service-owned storage; explicit import/export and portable formats. Users own their data, with no mandatory cross-service tracking.
+- **Integration:** opt-in connections through the gateway; a portal can discover installed services and present a common navigation experience.
+- **Security:** least-privilege permissions, separate service identities, encrypted transport for deployed services, secrets outside source code, vulnerability checks and clear trust boundaries.
+- **Compatibility:** independent release versions and integration tests before a unified distribution is declared working.
+
+## Engineering principles
+
+| Principle | Approach |
+| --- | --- |
+| Resource efficiency | Measure CPU time, peak memory, disk usage, bandwidth, latency and power consumption under repeatable workloads. |
+| Efficient hardware use | Bounded concurrency, adaptive scheduling, memory-mapped or disk-backed structures, caching and compression where justified. |
+| Portability | Target x86-64 and ARM64 on Linux, Windows and macOS where service requirements permit; evaluate constrained machines and additional architectures. |
+| Modularity | Install only the services needed; avoid mandatory heavyweight stacks and unnecessary background processes. |
+| Privacy | Data minimization, independent search indexes, no required tracking or proprietary API dependency. |
+| Open standards | Favor interoperable protocols, open specifications and portable data formats. |
+| Reliability | Reproducible builds, tests, benchmarks, dependency review and clearly documented limitations. |
+| Accessibility | Lightweight, responsive, accessible original interfaces, including low-bandwidth usage. |
+
+These are engineering goals; resource and platform claims must be backed by tests and benchmarks. Akṣaya does not yet claim equivalent coverage, performance or features to established global-scale services.
+
+## Technology direction
+
+| Technology | Role |
+| --- | --- |
+| **Rust** | Primary systems, network, search, storage and service implementation language |
+| **Rattle** | Experimental formal-verification and correctness research, subject to toolchain validation |
+| C / C++ | Optional interoperability and measured hardware-specific optimization |
+| Python | Research, scripts, data analysis and machine-learning experimentation |
+| HTML / CSS / JavaScript / TypeScript | Lightweight and accessible user interfaces |
+| SQL and embedded storage | Durable structured data and indexes where appropriate |
+| WebAssembly / GPU compute | Optional portable computation and accelerated workloads where beneficial |
+
+Dependencies should be selected based on reliability, maintenance, license compatibility and measured resource costs. Rattle and optional acceleration remain planned; Rust is the implemented foundation today.
+
+## Development strategy
+
+```text
+main                         Ecosystem hub and integration reference
+ ├── akshaya-search          Working independent search prototype
+ ├── akshaya-core            Planned shared contracts and runtime
+ ├── akshaya-accounts        Planned identity service
+ ├── akshaya-gateway         Planned service integration
+ └── akshaya-*               Future independent services
+```
+
+- Maintain the main README as the authoritative directory of actual branches, service status and integration plans.
+- Implement each service on its corresponding branch, with dedicated documentation, tests, resource benchmarks and CI.
+- Use feature branches and pull requests within each service branch. Do not force-push or automatically merge unrelated service trees.
+- As services mature, publish versioned artifacts from their respective branches; maintain a deployment manifest and compatible API specifications on main.
+- Eventually integrate tested service versions into one optional distribution. Branches alone do not create a unified running application; versioned contracts and deployment tests are required.
+
+## Development phases
+
+1. **Search foundation** — extend the working crawler, ranking and persistent index; add evaluation, recrawling and multilingual search.
+2. **Shared foundation** — implement Core, Accounts and Gateway; establish API contracts, resource profiles and service health checks.
+3. **Discovery and knowledge** — Images, News, Scholar, Maps and Translate.
+4. **Personal productivity** — Drive, Mail, Office, Calendar, Contacts and Photos.
+5. **Communication and intelligence** — Video, Meet, AI and Browser.
+6. **Infrastructure and unity** — DNS, Cloud and Portal; integrated security, deployment and cross-service testing.
+
+Phases are proposed priorities, not delivery dates. Individual services may progress in parallel once the relevant interfaces are stable.
+
+## Getting started
+
+To run the currently available search engine:
+
+```sh
+git clone -b akshaya-search https://github.com/muterornament/Ak-aya.git
+cd Ak-aya
+cargo build --release --locked
+cargo run --release -- serve
+```
+
+Open http://127.0.0.1:8080. An initially empty index needs crawling before it returns results; see the [Search documentation](https://github.com/muterornament/Ak-aya/tree/akshaya-search#quick-start) for seed and crawler commands.
+
+For planned services, consult the roadmap before starting development. The main branch currently documents the project rather than providing a unified executable.
+
+## Research and inspiration
+
+Akṣaya draws inspiration from publicly documented information retrieval, networking, distributed systems, multimedia and hardware-efficiency research, including the original PageRank research, open standards and independently implemented algorithms. The project is not affiliated with Google and does not claim access to its private production algorithms, data or infrastructure. Designs and branding are original to Akṣaya.
+
+## Contributing
+
+- Read the relevant service README and architecture documentation.
+- Create or select the appropriate service branch before starting work.
+- Submit small, reviewable changes; include runnable code and test evidence.
+- Document security boundaries, data sources and resource measurements.
+- Keep service status and branch links in this README accurate.
+- Report bugs and propose new services through [GitHub Issues](https://github.com/muterornament/Ak-aya/issues).
+
+## License
+
+Akṣaya is licensed under the [MIT License](LICENSE). Third-party libraries, datasets, models and other resources retain their respective licenses.
+
+---
+
+**Akṣaya — building an independent and united open-source digital ecosystem.**
