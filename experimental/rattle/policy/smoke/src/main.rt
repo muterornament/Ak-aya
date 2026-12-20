@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: MIT
+// Small offline executable to run through the real Rattle backend.
+use search_policy::{candidate_window, frontier_capacity, result_limit};
+
+#[unconfined]
+fn main() {
+    println!("{} {} {}", result_limit(0), candidate_window(50), frontier_capacity(5001));
+    println!("{} {} {}", result_limit(99), candidate_window(2), frontier_capacity(10));
+}

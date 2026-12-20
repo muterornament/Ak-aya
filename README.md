@@ -8,6 +8,8 @@ The project is designed around privacy, low resource consumption, broad hardware
 
 [Search engine](https://github.com/muterornament/Ak-aya/tree/akshaya-search) · [Service roadmap](#service-roadmap) · [Architecture](#unified-architecture) · [Contributing](#contributing) · [License](LICENSE)
 
+**[Search engine installation, CLI and API guide](SEARCH.md)**
+
 ## Project status
 
 Akṣaya is in early development. **Akṣaya Search v0.4.0** is the first working service. The additional ecosystem services in the roadmap are proposed; current Search component baselines and planned work are distinguished below. Individual services will only be marked implemented after they have runnable code and verified tests.
@@ -27,6 +29,10 @@ Search already includes a Rust HTTP crawler, robots.txt handling, SQLite FTS5 in
 ## Memory-first engine
 
 Search v0.4.0 uses disk-streamed PageRank in C, compact C++ SimHash, streaming feeds and selectable SQLite/crawl budgets. The default low profile targets a 2 MiB SQLite page cache; ultra targets 512 KiB, balanced 8 MiB. In one local Linux debug-build synthetic benchmark (10,000 pages), peak process RSS fell from 15.11 MiB to 8.20 MiB (low) and 6.63 MiB (ultra), with the same indexed database size. These measurements are not hard RAM limits or live/global crawling claims. [Benchmark and tradeoffs](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/memory.md).
+
+## Browser integration
+
+[Antarikṣa](https://github.com/muterornament/Antarik-a) is the companion browser project, designed to use the Akṣaya Search API locally rather than a third-party search engine.
 
 ## Search engine component branches
 

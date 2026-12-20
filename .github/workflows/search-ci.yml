@@ -1,0 +1,45 @@
+name: Akshaya Search CI
+on:
+  push:
+    branches: [akshaya-search]
+  pull_request:
+    branches: [akshaya-search, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked
+      - run: cargo build --locked --release
+      - name: Upload native binary and sample corpus
+        uses: actions/upload-artifact@v4
+        with:
+          name: akshaya-search-0.5.0-${{ matrix.os }}
+          path: |
+            target/release/akshaya-search
+            target/release/akshaya-search.exe
+            examples/documents.jsonl
+            SEARCH.md
+            LICENSE
+          if-no-files-found: error
+  benchmark:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --locked --release --example benchmark
+      - run: cc -O2 -Wall -Wextra -Werror scripts/measure-rss.c -o /tmp/akshaya-measure-rss
+      - run: |
+          for profile in ultra low balanced; do
+            echo "Memory profile: $profile"
+            /tmp/akshaya-measure-rss target/release/examples/benchmark 1000 "$profile"
+          done

@@ -1,0 +1,7 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "search_policy",
+    proved = True,
+    visibility = ["//visibility:public"],
+)
