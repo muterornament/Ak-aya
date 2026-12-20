@@ -10,7 +10,7 @@ The project is designed around privacy, low resource consumption, broad hardware
 
 ## Project status
 
-Akṣaya is in early development. **Akṣaya Search v0.3.0** is the first working service. The additional ecosystem services in the roadmap are proposed; current Search component baselines and planned work are distinguished below. Individual services will only be marked implemented after they have runnable code and verified tests.
+Akṣaya is in early development. **Akṣaya Search v0.4.0** is the first working service. The additional ecosystem services in the roadmap are proposed; current Search component baselines and planned work are distinguished below. Individual services will only be marked implemented after they have runnable code and verified tests.
 
 ## The Akṣaya ecosystem
 
@@ -24,9 +24,13 @@ This repository is the central home for all Akṣaya projects. Each service has 
 
 Search already includes a Rust HTTP crawler, robots.txt handling, SQLite FTS5 inverted indexing, BM25, PageRank, anchor-text scoring, exact duplicate detection, a command-line interface, a browser interface and a read-only JSON API. Its scope is a single-node prototype, not global web coverage.
 
+## Memory-first engine
+
+Search v0.4.0 uses disk-streamed PageRank in C, compact C++ SimHash, streaming feeds and selectable SQLite/crawl budgets. The default low profile targets a 2 MiB SQLite page cache; ultra targets 512 KiB, balanced 8 MiB. In one local Linux debug-build synthetic benchmark (10,000 pages), peak process RSS fell from 15.11 MiB to 8.20 MiB (low) and 6.63 MiB (ultra), with the same indexed database size. These measurements are not hard RAM limits or live/global crawling claims. [Benchmark and tradeoffs](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/memory.md).
+
 ## Search engine component branches
 
-Akṣaya Search is developed as one integrated Rust engine with an experimental Rattle policy layer. The crawler, indexer, ranking, query, language, local, shopping and Rattle workstreams have been synchronized to v0.3.0; other workstreams retain their v0.2.0 baseline. Component changes flow back to `akshaya-search` through focused pull requests; `main` remains the ecosystem integration reference. These branches are not independently deployed copies of the search engine.
+Akṣaya Search is developed as one integrated Rust/C/C++ engine with an experimental Rattle policy layer. All search workstreams have been synchronized to v0.4.0, sharing the low-memory runtime; component-specific planned features remain planned. Component changes flow back to `akshaya-search` through focused pull requests; `main` remains the ecosystem integration reference. These branches are not independently deployed copies of the search engine.
 
 | Component branch | Responsibility | Current baseline |
 | --- | --- | --- |
@@ -137,13 +141,13 @@ These are engineering goals; resource and platform claims must be backed by test
 | --- | --- |
 | **Rust** | Primary systems, network, search, storage and service implementation language |
 | **Rattle (Anthropic)** | Implemented source-level resource policies with AnTT contracts; portable runtime tested, native proof checking experimental |
-| C / C++ | Optional interoperability and measured hardware-specific optimization |
+| **C / C++** | Primary native performance kernels: C streamed PageRank and SQLite, C++ compact SimHash; optional further hardware-specific optimization |
 | Python | Research, scripts, data analysis and machine-learning experimentation |
 | HTML / CSS / JavaScript / TypeScript | Lightweight and accessible user interfaces |
 | SQL and embedded storage | Durable structured data and indexes where appropriate |
 | WebAssembly / GPU compute | Optional portable computation and accelerated workloads where beneficial |
 
-Dependencies should be selected based on reliability, maintenance, license compatibility and measured resource costs. Rust remains the portable foundation. The initial Rattle resource policies are integrated into Search through same-source Rust-compatible function bodies; the optional upstream proof build has not yet been verified. Hardware acceleration remains planned.
+Dependencies should be selected based on reliability, maintenance, license compatibility and measured resource costs. Rust remains the safe ownership and orchestration foundation alongside native C/C++ kernels. The initial Rattle resource policies are integrated into Search through same-source Rust-compatible function bodies; the optional upstream proof build has not yet been verified. Hardware acceleration remains planned.
 
 ## Development strategy
 
