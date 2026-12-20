@@ -10,7 +10,7 @@ The project is designed around privacy, low resource consumption, broad hardware
 
 ## Project status
 
-Akṣaya is in early development. **Akṣaya Search v0.2.0** is the first working service. The additional ecosystem services in the roadmap are proposed; current Search component baselines and planned work are distinguished below. Individual services will only be marked implemented after they have runnable code and verified tests.
+Akṣaya is in early development. **Akṣaya Search v0.2.1** is the first working service. The additional ecosystem services in the roadmap are proposed; current Search component baselines and planned work are distinguished below. Individual services will only be marked implemented after they have runnable code and verified tests.
 
 ## The Akṣaya ecosystem
 
@@ -26,7 +26,7 @@ Search already includes a Rust HTTP crawler, robots.txt handling, SQLite FTS5 in
 
 ## Search engine component branches
 
-Akṣaya Search is developed as a shared, integrated Rust engine. Each of the following real Git branches starts from the tested v0.2.0 engine; component changes are brought back to `akshaya-search` through focused pull requests. The ecosystem `main` branch remains the directory and integration reference. These branches do not represent 15 independently deployed search engines.
+Akṣaya Search is developed as one integrated Rust engine with an experimental Rattle policy layer. Component branches start from tested integration commits (v0.2.0 for the original workstreams; v0.2.1 for Rattle). Component changes flow back to `akshaya-search` through focused pull requests; `main` remains the ecosystem integration reference. These branches are not independently deployed copies of the search engine.
 
 | Component branch | Responsibility | Current baseline |
 | --- | --- | --- |
@@ -45,10 +45,11 @@ Akṣaya Search is developed as a shared, integrated Rust engine. Each of the fo
 | [Privacy](https://github.com/muterornament/Ak-aya/tree/akshaya-search-privacy) | Opt-in local history/collections, accessibility and permitted text previews | Working baseline |
 | [Safety](https://github.com/muterornament/Ak-aya/tree/akshaya-search-safety) | SafeSearch, spam and malicious-content controls | Fetch safeguards / planned classification |
 | [AI](https://github.com/muterornament/Ak-aya/tree/akshaya-search-ai) | Optional semantic retrieval, question answering and cited AI synthesis | Extractive baseline / planned AI |
+| [Rattle](https://github.com/muterornament/Ak-aya/tree/akshaya-search-rattle) | Original Rattle/AnTT resource policies, portable source-body projection and optional proof harness | Runtime integrated; formal verification pending |
 
 Read the [Search feature matrix](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/feature-matrix.md) for every requested capability, its current implementation limits and candidate open-source integrations. See the [component ownership and merge policy](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/components.md).
 
-Search v0.2.0 adds quoted phrases, exclusion and site/filetype/indexed-time filters, corpus-driven autocomplete and typo suggestions, indexed image/video/article metadata, source excerpts, snippets, sitelinks, local history and saved pages, permitted text previews and offline instant tools. Live data, SafeSearch classifiers, full AI summaries, geospatial and shopping feeds remain planned. The browser retains no server-side query history.
+Search v0.2.0 adds quoted phrases, exclusion and site/filetype/indexed-time filters, corpus-driven autocomplete and typo suggestions, indexed image/video/article metadata, source excerpts, snippets, sitelinks, local history and saved pages, permitted text previews and offline instant tools. Live data, SafeSearch classifiers, full AI summaries, geospatial and shopping feeds remain planned. The browser retains no server-side query history. v0.2.1 adds original Rattle-authored policies for result limits, ranking candidate sizes and crawler frontier limits, used by the Rust runtime; native Rattle proof checking is pending. [Rattle architecture and build guide](https://github.com/muterornament/Ak-aya/blob/akshaya-search/experimental/rattle/README.md).
 
 ### Service roadmap
 
@@ -135,14 +136,14 @@ These are engineering goals; resource and platform claims must be backed by test
 | Technology | Role |
 | --- | --- |
 | **Rust** | Primary systems, network, search, storage and service implementation language |
-| **Rattle** | Experimental formal-verification and correctness research, subject to toolchain validation |
+| **Rattle (Anthropic)** | Implemented source-level resource policies with AnTT contracts; portable runtime tested, native proof checking experimental |
 | C / C++ | Optional interoperability and measured hardware-specific optimization |
 | Python | Research, scripts, data analysis and machine-learning experimentation |
 | HTML / CSS / JavaScript / TypeScript | Lightweight and accessible user interfaces |
 | SQL and embedded storage | Durable structured data and indexes where appropriate |
 | WebAssembly / GPU compute | Optional portable computation and accelerated workloads where beneficial |
 
-Dependencies should be selected based on reliability, maintenance, license compatibility and measured resource costs. Rattle and optional acceleration remain planned; Rust is the implemented foundation today.
+Dependencies should be selected based on reliability, maintenance, license compatibility and measured resource costs. Rust remains the portable foundation. The initial Rattle resource policies are integrated into Search through same-source Rust-compatible function bodies; the optional upstream proof build has not yet been verified. Hardware acceleration remains planned.
 
 ## Development strategy
 
