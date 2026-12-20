@@ -33,3 +33,8 @@ On one Linux x86-64 environment using Rust 1.100.1 debug builds and the native w
 | v0.4.0 ultra | 6,792 | 6.63 | 56.1% | 7,757,824 |
 
 These are observed peak RSS values, not fixed guarantees. The benchmark does not include live HTTP crawling, TLS or concurrent serving. Run multiple repetitions on target hardware for a stable comparison.
+
+
+## v0.5.0 retrieval changes
+
+Ranking materializes compact candidate metadata rather than dozens or hundreds of full snippets, then reads only the displayed snippet rows inside a read snapshot. The paginated web API always considers a fixed 250-candidate window to keep page ordering stable on an unchanged index; the CLI/library top-k path retains its smaller limit-dependent window. This is a bounded design, not a guarantee of lower process RSS. Indexing also borrows unmodified text and skips recomputing stored fingerprints when body hashes are unchanged. The host index adds some disk overhead. Repeated representative benchmark runs are necessary to quantify peak memory and latency.

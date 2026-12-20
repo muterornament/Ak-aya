@@ -125,7 +125,7 @@ fn distance(lat: f64, lon: f64, a: f64, b: f64) -> f64 {
 // Treat listing queries as the same escaped lexical grammar as web queries.
 fn expression(q: &str) -> Result<String> {
     let parsed = crate::query::parse(q);
-    if parsed.expression.is_empty() {
+    if parsed.expression.is_empty() || parsed.url_contains.is_some() {
         bail!("a positive search term is required");
     }
     Ok(parsed.expression)

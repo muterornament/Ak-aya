@@ -10,6 +10,26 @@ pub struct Query {
     pub recent: bool,
     pub show_duplicates: bool,
     pub expand: bool,
+    pub match_any: bool,
+    pub url_contains: Option<String>,
+    pub title_scoped: bool,
+    had_text: bool,
+}
+impl Query {
+    /// Browse only with at least one real metadata filter, not a blank or exclusion-only query.
+    pub fn filter_only(&self) -> bool {
+        self.expression.is_empty()
+            && !self.had_text
+            && (self.site.is_some()
+                || self.filetype.is_some()
+                || self.after.is_some()
+                || self.before.is_some()
+                || self.past_seconds.is_some()
+                || self.url_contains.is_some())
+    }
+    pub fn web_only(&self) -> bool {
+        self.title_scoped || self.url_contains.is_some()
+    }
 }
 
 fn quoted(s: &str) -> Option<String> {
@@ -33,14 +53,15 @@ fn date(s: &str) -> bool {
 }
 pub fn parse(input: &str) -> Query {
     let mut q = Query::default();
+    let bounded: String = input.chars().take(512).collect();
+    let input = bounded.as_str();
     let lower = input.to_ascii_lowercase();
     let input = ["what is ", "who is ", "define:"]
         .iter()
         .find(|prefix| lower.starts_with(**prefix))
         .map(|prefix| &input[prefix.len()..])
         .unwrap_or(input);
-    let bounded: String = input.chars().take(512).collect();
-    let mut chars = bounded.chars().peekable();
+    let mut chars = input.chars().peekable();
     let (mut positives, mut negatives) = (Vec::new(), Vec::new());
     for _ in 0..24 {
         while chars.peek().is_some_and(|c| c.is_whitespace()) {
@@ -53,6 +74,17 @@ pub fn parse(input: &str) -> Query {
         let required = first == '+';
         if excluded || first == '+' {
             chars.next();
+        }
+        let title = chars
+            .clone()
+            .take(8)
+            .collect::<String>()
+            .eq_ignore_ascii_case("intitle:");
+        if title {
+            for _ in 0..8 {
+                chars.next();
+            }
+            q.title_scoped = true;
         }
         let phrase = chars.peek() == Some(&'"');
         let mut part = String::new();
@@ -69,7 +101,7 @@ pub fn parse(input: &str) -> Query {
                 part.push(chars.next().unwrap());
             }
         }
-        if !excluded && !phrase {
+        if !excluded && !phrase && !title {
             if let Some((key, value)) = part.split_once(':') {
                 match key.to_ascii_lowercase().as_str() {
                     "site" => {
@@ -113,6 +145,19 @@ pub fn parse(input: &str) -> Query {
                         q.show_duplicates = value == "show";
                         continue;
                     }
+                    "match" => {
+                        q.match_any = value.eq_ignore_ascii_case("any");
+                        continue;
+                    }
+                    "inurl" => {
+                        if !value.is_empty()
+                            && value.len() <= 128
+                            && value.chars().all(|c| !c.is_control())
+                        {
+                            q.url_contains = Some(value.to_ascii_lowercase());
+                        }
+                        continue;
+                    }
                     "expand" => {
                         q.expand = value == "on";
                         continue;
@@ -132,34 +177,48 @@ pub fn parse(input: &str) -> Query {
                 }
             }
         }
-        if let Some(term) = quoted(&part.chars().take(128).collect::<String>()) {
+        q.had_text = true;
+        if let Some(mut term) = quoted(&part.chars().take(128).collect::<String>()) {
+            if title {
+                term = format!("title : {term}");
+            }
             if excluded {
                 negatives.push(term);
             } else {
                 positives.push((
                     term,
-                    if !phrase && !required {
+                    if !phrase && !required && !title {
                         Some(part.to_ascii_lowercase())
                     } else {
                         None
                     },
+                    required || title,
                 ));
             }
         }
     }
     if !positives.is_empty() {
-        let clauses: Vec<_> = positives
-            .into_iter()
-            .map(|(term, word)| {
-                if q.expand {
-                    if let Some(synonym) = word.as_deref().and_then(synonym) {
-                        return format!("({term} OR \"{synonym}\")");
-                    }
-                }
+        let mut mandatory = Vec::new();
+        let mut optional = Vec::new();
+        for (term, word, required) in positives {
+            let term = if q.expand {
+                word.as_deref()
+                    .and_then(synonym)
+                    .map(|synonym| format!("({term} OR \"{synonym}\")"))
+                    .unwrap_or(term)
+            } else {
                 term
-            })
-            .collect();
-        q.expression = clauses.join(" AND ");
+            };
+            if required || !q.match_any {
+                mandatory.push(term);
+            } else {
+                optional.push(term);
+            }
+        }
+        if !optional.is_empty() {
+            mandatory.push(format!("({})", optional.join(" OR ")));
+        }
+        q.expression = mandatory.join(" AND ");
         for term in negatives {
             q.expression.push_str(" NOT ");
             q.expression.push_str(&term);
@@ -201,6 +260,46 @@ pub fn edit_distance(a: &str, b: &str) -> usize {
     }
     row[b.len()]
 }
+/// Bounded optimal-string-alignment distance (adjacent transposition costs one).
+/// Corpus candidates are already length-limited; no per-candidate heap allocation.
+pub fn typo_distance(a: &str, b: &str, max: u8) -> Option<u8> {
+    const CAP: usize = 34;
+    fn scalars(s: &str) -> Option<([char; CAP], usize)> {
+        let mut buf = ['\0'; CAP];
+        let mut n = 0;
+        for c in s.chars() {
+            *buf.get_mut(n)? = c;
+            n += 1;
+        }
+        Some((buf, n))
+    }
+    let (a, m) = scalars(a)?;
+    let (b, n) = scalars(b)?;
+    if m.abs_diff(n) > usize::from(max) {
+        return None;
+    }
+    let mut prior = [0u8; CAP + 1];
+    let mut previous = [0u8; CAP + 1];
+    let mut row = [0u8; CAP + 1];
+    for j in 0..=n {
+        previous[j] = j as u8;
+    }
+    for i in 1..=m {
+        row[0] = i as u8;
+        for j in 1..=n {
+            row[j] = (previous[j] + 1)
+                .min(row[j - 1] + 1)
+                .min(previous[j - 1] + u8::from(a[i - 1] != b[j - 1]));
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                row[j] = row[j].min(prior[j - 2] + 1);
+            }
+        }
+        std::mem::swap(&mut prior, &mut previous);
+        std::mem::swap(&mut previous, &mut row);
+    }
+    (previous[n] <= max).then_some(previous[n])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -215,5 +314,21 @@ mod tests {
         assert_eq!(parse("தமிழ்").expression, "\"தமிழ்\"");
         assert_eq!(edit_distance("rust", "rsut"), 2);
         assert_eq!(edit_distance("search", "serch"), 1);
+        assert_eq!(typo_distance("rsut", "rust", 1), Some(1));
+        assert_eq!(typo_distance("ustr", "rust", 1), None);
+        assert_eq!(typo_distance("école", "écloe", 1), Some(1));
+        assert_eq!(typo_distance("x", &"a".repeat(35), 2), None);
+        assert!(parse("site:example.org").filter_only());
+        assert!(!parse("site:example.org -foo").filter_only());
+        assert!(!parse("site:example.org ***").filter_only());
+        assert!(!parse("sort:recent").filter_only());
+        assert_eq!(
+            parse(r#"intitle:"memory safety" rust inurl:guide"#).expression,
+            r#"title : "memory safety" AND "rust""#
+        );
+        assert_eq!(
+            parse("rust c +guide -java match:any").expression,
+            r#""guide" AND ("rust" OR "c") NOT "java""#
+        );
     }
 }

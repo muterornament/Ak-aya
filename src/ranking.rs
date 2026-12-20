@@ -93,6 +93,8 @@ impl Index {
     }
 }
 pub(crate) struct Candidate {
+    pub id: i64,
+    pub snippet_allowed: bool,
     pub hit: Hit,
     pub host: String,
     pub fingerprint: Option<Fingerprint>,
@@ -103,7 +105,7 @@ pub(crate) fn rerank(
     show_duplicates: bool,
     diversity: bool,
     recent: bool,
-) -> Vec<Hit> {
+) -> Vec<Candidate> {
     input.sort_by(|a, b| {
         let primary = if recent {
             b.hit.indexed_at.cmp(&a.hit.indexed_at)
@@ -131,13 +133,13 @@ pub(crate) fn rerank(
     let mut result = Vec::new();
     let mut deferred = Vec::new();
     let mut domains = HashMap::<String, usize>::new();
-    for item in kept {
-        let count = domains.entry(item.host).or_default();
+    for mut item in kept {
+        let count = domains.entry(std::mem::take(&mut item.host)).or_default();
         if diversity && *count >= 3 {
-            deferred.push(item.hit);
+            deferred.push(item);
         } else {
             *count += 1;
-            result.push(item.hit);
+            result.push(item);
         }
     }
     result.extend(deferred);

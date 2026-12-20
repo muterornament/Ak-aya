@@ -8,7 +8,7 @@ use anyhow::{bail, Context, Result};
 use std::{path::PathBuf, time::Duration};
 
 fn usage() {
-    println!("Akṣaya Search\n\nUsage:\n  akshaya-search [--db PATH] crawl URL [--max-pages N] [--delay-ms N] [--allow-private]\n  akshaya-search [--db PATH] schedule URL [PAGES] [DELAY_MS] [INTERVAL_SEC]\n  akshaya-search [--db PATH] jobs\n  akshaya-search [--db PATH] run-due [MAX_JOBS] [--allow-private]\n  akshaya-search [--db PATH] unschedule ID\n  akshaya-search [--db PATH] search QUERY\n  akshaya-search [--db PATH] serve [127.0.0.1:8080]\n  akshaya-search [--db PATH] stats\n  akshaya-search [--db PATH] evaluate JUDGMENTS.jsonl [K]\n  akshaya-search [--db PATH] backfill-fingerprints [BATCHES]\n  akshaya-search [--db PATH] import-listings FEED.jsonl\n  akshaya-search [--db PATH] local LAT LON RADIUS_KM QUERY\n  akshaya-search [--db PATH] shopping CURRENCY QUERY\n  akshaya-search [--db PATH] check-index\n  akshaya-search [--db PATH] optimize-index\n  akshaya-search [--db PATH] rebuild\n\nGlobal option: --memory ultra|low|balanced (default low; before command)\nDefault database: data/search.sqlite\n--allow-private is for trusted local/operator-controlled seeds only.");
+    println!("Akṣaya Search\n\nUsage:\n  akshaya-search [--db PATH] crawl URL [--max-pages N] [--delay-ms N] [--allow-private]\n  akshaya-search [--db PATH] schedule URL [PAGES] [DELAY_MS] [INTERVAL_SEC]\n  akshaya-search [--db PATH] jobs\n  akshaya-search [--db PATH] run-due [MAX_JOBS] [--allow-private]\n  akshaya-search [--db PATH] unschedule ID\n  akshaya-search [--db PATH] search QUERY\n  akshaya-search [--db PATH] serve [127.0.0.1:8080]\n  akshaya-search [--db PATH] stats\n  akshaya-search [--db PATH] evaluate JUDGMENTS.jsonl [K]\n  akshaya-search [--db PATH] backfill-fingerprints [BATCHES]\n  akshaya-search [--db PATH] import-listings FEED.jsonl\n  akshaya-search [--db PATH] import-pages DOCUMENTS.jsonl [LIMIT]\n  akshaya-search [--db PATH] local LAT LON RADIUS_KM QUERY\n  akshaya-search [--db PATH] shopping CURRENCY QUERY\n  akshaya-search [--db PATH] check-index\n  akshaya-search [--db PATH] optimize-index\n  akshaya-search [--db PATH] rebuild\n\nGlobal option: --memory ultra|low|balanced (default low; before command)\nDefault database: data/search.sqlite\n--allow-private is for trusted local/operator-controlled seeds only.");
 }
 fn run() -> Result<()> {
     let mut args = std::env::args().skip(1).peekable();
@@ -136,6 +136,20 @@ fn run() -> Result<()> {
                 }
             }
             println!("Backfilled {total} document fingerprints");
+        }
+        "import-pages" => {
+            let path = args.next().context("missing document feed")?;
+            let limit: usize = args
+                .next()
+                .map(|s| s.parse())
+                .transpose()?
+                .unwrap_or(10_000);
+            if !(1..=10_000).contains(&limit) || args.next().is_some() {
+                bail!("import limit must be 1..=10000");
+            }
+            let stats = index.import_pages(path, limit)?;
+            index.rebuild_signals()?;
+            println!("{}", serde_json::to_string_pretty(&stats)?);
         }
         "import-listings" => {
             let feed = args.next().context("missing feed file")?;

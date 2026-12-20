@@ -19,6 +19,17 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --locked
       - run: cargo build --locked --release
+      - name: Upload native binary and sample corpus
+        uses: actions/upload-artifact@v4
+        with:
+          name: akshaya-search-0.5.0-${{ matrix.os }}
+          path: |
+            target/release/akshaya-search
+            target/release/akshaya-search.exe
+            examples/documents.jsonl
+            SEARCH.md
+            LICENSE
+          if-no-files-found: error
   benchmark:
     runs-on: ubuntu-latest
     steps:

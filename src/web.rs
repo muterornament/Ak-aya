@@ -51,7 +51,7 @@ fn result_card(hit: &Hit, index: &Index, first: bool) -> Result<String> {
             extra.push_str("</div>");
         }
     }
-    if index.preview(&hit.url)?.is_some() {
+    if hit.preview_available {
         extra.push_str(&format!(
             "<a class='sub' href='{}'>Indexed text preview</a>",
             escape(&href("/preview", &[("url", &hit.url)]))
@@ -106,7 +106,14 @@ fn utility(query: &str) -> String {
     }
     String::new()
 }
-fn render(index: &Index, query: &str, tab: &str, past: &str, searched: bool) -> Result<String> {
+fn render(
+    index: &Index,
+    query: &str,
+    tab: &str,
+    past: &str,
+    searched: bool,
+    page: usize,
+) -> Result<String> {
     let total = index.count()?;
     let processed = if matches!(past, "hour" | "day" | "week" | "month" | "year") {
         format!("{query} past:{past}")
@@ -115,7 +122,9 @@ fn render(index: &Index, query: &str, tab: &str, past: &str, searched: bool) -> 
     };
     let mut links = String::new();
     if searched {
-        links.push_str(&utility(query));
+        if page == 1 {
+            links.push_str(&utility(query));
+        }
         if matches!(tab, "images" | "videos") {
             let kind = if tab == "images" { "image" } else { "video" };
             let hits = index.media_search(&processed, kind, 30)?;
@@ -131,7 +140,8 @@ fn render(index: &Index, query: &str, tab: &str, past: &str, searched: bool) -> 
             }
             links.push_str("</div>");
         } else {
-            let hits = index.search_tab(&processed, 20, tab == "articles")?;
+            let result = index.search_page(&processed, 20, page, tab == "articles")?;
+            let hits = &result.results;
             links.push_str(&format!(
                 "<p class='summary'>{} results returned · {total} pages indexed{}</p>",
                 hits.len(),
@@ -141,7 +151,7 @@ fn render(index: &Index, query: &str, tab: &str, past: &str, searched: bool) -> 
                     ""
                 }
             ));
-            if hits.is_empty() {
+            if hits.is_empty() && result.page == 1 {
                 if let Some(word) = index.correction(query)? {
                     links.push_str(&format!(
                         "<p>Did you mean <a href='{}'>{}</a>?</p>",
@@ -159,6 +169,7 @@ fn render(index: &Index, query: &str, tab: &str, past: &str, searched: bool) -> 
             let lower = query.to_ascii_lowercase();
             if let Some(first) = hits.first().filter(|h| {
                 !h.snippet.is_empty()
+                    && result.page == 1
                     && (lower.starts_with("what is ")
                         || lower.starts_with("who is ")
                         || lower.starts_with("define:"))
@@ -166,7 +177,43 @@ fn render(index: &Index, query: &str, tab: &str, past: &str, searched: bool) -> 
                 links.push_str(&format!("<section class='utility'><h2>Excerpt from an indexed source</h2><p>{}</p><a rel='noreferrer noopener' href='{}'>{}</a><p class='summary'>Extractive preview, not a verified answer.</p></section>",highlight(first),escape(&first.url),escape(&first.title)));
             }
             for (i, hit) in hits.iter().enumerate() {
-                links.push_str(&result_card(hit, index, i == 0)?);
+                links.push_str(&result_card(hit, index, i == 0 && result.page == 1)?);
+            }
+            if result.window_results > 0 || result.page > 1 {
+                links.push_str(
+                    "<div class='pagination' role='navigation' aria-label='Result pages'>",
+                );
+                if result.page > 1 {
+                    let prev = (result.page - 1).to_string();
+                    links.push_str(&format!(
+                        "<a href='{}'>Previous</a>",
+                        escape(&href(
+                            "/search",
+                            &[("q", query), ("tab", tab), ("past", past), ("page", &prev)]
+                        ))
+                    ));
+                }
+                links.push_str(&format!(
+                    "<span>Page {} · {} available in ranked window{}</span>",
+                    result.page,
+                    result.window_results,
+                    if result.candidate_cap_reached {
+                        " (bounded)"
+                    } else {
+                        ""
+                    }
+                ));
+                if result.has_next {
+                    let next = (result.page + 1).to_string();
+                    links.push_str(&format!(
+                        "<a href='{}'>Next</a>",
+                        escape(&href(
+                            "/search",
+                            &[("q", query), ("tab", tab), ("past", past), ("page", &next)]
+                        ))
+                    ));
+                }
+                links.push_str("</div>");
             }
         }
         let prefix: String = query
@@ -176,7 +223,11 @@ fn render(index: &Index, query: &str, tab: &str, past: &str, searched: bool) -> 
             .chars()
             .take(3)
             .collect();
-        let related = index.suggest(&prefix, 8)?;
+        let related = if page == 1 {
+            index.suggest(&prefix, 8)?
+        } else {
+            Vec::new()
+        };
         if !related.is_empty() {
             links.push_str("<section><h2>Related indexed terms</h2><div class='sitelinks'>");
             for term in related {
@@ -189,7 +240,7 @@ fn render(index: &Index, query: &str, tab: &str, past: &str, searched: bool) -> 
             links.push_str("</div></section>");
         }
     } else {
-        links.push_str(&format!("<p class='summary'>{total} pages indexed locally</p><p>Try searching for a topic, <code>site:example.org</code>, <code>45 * 18</code>, or <code>100 cm to m</code>.</p>"));
+        links.push_str(&format!("<p class='summary'>{total} pages indexed locally</p><p>Try searching for a topic, <code>site:example.org</code>, <code>intitle:rust</code>, <code>45 * 18</code>, or <code>100 cm to m</code>.</p>"));
     }
     let tabs = [
         ("web", "Web"),
@@ -242,7 +293,7 @@ fn render(index: &Index, query: &str, tab: &str, past: &str, searched: bool) -> 
         escape(tab)
     ))
 }
-const CSS: &str = r#":root{color-scheme:light dark;--paper:#f7f7f3;--ink:#172420;--muted:#526660;--accent:#226d54;--border:#c8d5cb;--panel:#e9eee6}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,sans-serif}header{padding:18px max(5vw,20px);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}.brand{font-weight:750;font-size:22px;color:var(--ink);text-decoration:none;letter-spacing:-.6px}header span,.summary,.url,footer{color:var(--muted);font-size:13px}main{max-width:900px;margin:48px auto;padding:0 24px}h1{font-size:clamp(30px,5vw,48px);letter-spacing:-1.5px;margin:0 0 18px}form{display:flex;gap:8px;flex-wrap:wrap}#query{min-width:200px;flex:1;border:1px solid var(--border);border-radius:8px;padding:14px;font:inherit;color:var(--ink);background:transparent}button{background:var(--accent);color:white;border:0;border-radius:8px;padding:12px 18px;font:inherit;cursor:pointer}.secondary,.save{background:transparent;color:var(--accent);border:1px solid var(--border);padding:5px 10px;font-size:13px}.filters{width:100%;display:flex;gap:10px;align-items:center;font-size:13px;color:var(--muted)}select{border:1px solid var(--border);padding:6px;border-radius:5px}nav{display:flex;gap:20px;margin-top:15px;border-bottom:1px solid var(--border)}nav a{padding:8px 0;text-decoration:none;color:var(--muted)}nav a[aria-current]{border-bottom:3px solid var(--accent);font-weight:bold;color:var(--accent)}article{padding:15px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}article p{margin:5px 0}h2{font-size:20px;line-height:1.35;margin:5px 0}a{color:var(--accent)}h2 a{text-decoration:none}h2 a:hover{text-decoration:underline}.media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}.media-card,.utility,details{border:1px solid var(--border);border-radius:8px;padding:16px;margin:16px 0}.media-kind{font-size:12px;text-transform:uppercase;color:var(--muted);letter-spacing:.5px}.sitelinks{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0}.sub{display:inline-block;font-size:13px;margin-right:10px}.value{font-size:34px;font-weight:bold;display:block;margin:12px 0}.utility{background:var(--panel)}mark{color:inherit;background:transparent;font-weight:700}footer{max-width:900px;margin:40px auto;padding:0 24px}a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}@media(prefers-color-scheme:dark){:root{--paper:#111915;--ink:#e1eee6;--muted:#9bad9f;--accent:#78c4a6;--border:#34463b;--panel:#1c2c24}button{color:#102218}}"#;
+const CSS: &str = r#":root{color-scheme:light dark;--paper:#f7f7f3;--ink:#172420;--muted:#526660;--accent:#226d54;--border:#c8d5cb;--panel:#e9eee6}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,sans-serif}header{padding:18px max(5vw,20px);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}.brand{font-weight:750;font-size:22px;color:var(--ink);text-decoration:none;letter-spacing:-.6px}header span,.summary,.url,footer{color:var(--muted);font-size:13px}main{max-width:900px;margin:48px auto;padding:0 24px}h1{font-size:clamp(30px,5vw,48px);letter-spacing:-1.5px;margin:0 0 18px}form{display:flex;gap:8px;flex-wrap:wrap}#query{min-width:200px;flex:1;border:1px solid var(--border);border-radius:8px;padding:14px;font:inherit;color:var(--ink);background:transparent}button{background:var(--accent);color:white;border:0;border-radius:8px;padding:12px 18px;font:inherit;cursor:pointer}.secondary,.save{background:transparent;color:var(--accent);border:1px solid var(--border);padding:5px 10px;font-size:13px}.filters{width:100%;display:flex;gap:10px;align-items:center;font-size:13px;color:var(--muted)}select{border:1px solid var(--border);padding:6px;border-radius:5px}nav{display:flex;gap:20px;margin-top:15px;border-bottom:1px solid var(--border)}nav a{padding:8px 0;text-decoration:none;color:var(--muted)}nav a[aria-current]{border-bottom:3px solid var(--accent);font-weight:bold;color:var(--accent)}article{padding:15px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}article p{margin:5px 0}h2{font-size:20px;line-height:1.35;margin:5px 0}a{color:var(--accent)}h2 a{text-decoration:none}h2 a:hover{text-decoration:underline}.media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}.media-card,.utility,details{border:1px solid var(--border);border-radius:8px;padding:16px;margin:16px 0}.media-kind{font-size:12px;text-transform:uppercase;color:var(--muted);letter-spacing:.5px}.pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:18px 0;color:var(--muted);font-size:14px}.pagination a{border:1px solid var(--border);padding:8px 14px;border-radius:7px;text-decoration:none}.sitelinks{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0}.sub{display:inline-block;font-size:13px;margin-right:10px}.value{font-size:34px;font-weight:bold;display:block;margin:12px 0}.utility{background:var(--panel)}mark{color:inherit;background:transparent;font-weight:700}footer{max-width:900px;margin:40px auto;padding:0 24px}a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}@media(prefers-color-scheme:dark){:root{--paper:#111915;--ink:#e1eee6;--muted:#9bad9f;--accent:#78c4a6;--border:#34463b;--panel:#1c2c24}button{color:#102218}}"#;
 pub fn serve(index: Index, address: &str) -> Result<()> {
     let server = Server::http(address).map_err(|e| anyhow!("{e}"))?;
     println!("Akṣaya Search listening at http://{}", server.server_addr());
@@ -293,6 +344,7 @@ fn handle(index: &Index, target: &str, method: &Method) -> Result<(u16, &'static
         "web"
     };
     let past = param("past");
+    let page = param("page").parse::<usize>().unwrap_or(1).clamp(1, 250);
     if q.chars().count() > 512 {
         return Ok((400, TEXT, "Query too long".into()));
     }
@@ -303,8 +355,8 @@ fn handle(index: &Index, target: &str, method: &Method) -> Result<(u16, &'static
         q.clone()
     };
     match url.path(){
-        "/"=>Ok((200,HTML,render(index,"","web","",false)?)),
-        "/search"=>Ok((200,HTML,render(index,&q,tab,&past,true)?)),
+        "/"=>Ok((200,HTML,render(index,"","web","",false,1)?)),
+        "/search"=>Ok((200,HTML,render(index,&q,tab,&past,true,page)?)),
         "/style.css"=>Ok((200,"text/css; charset=utf-8",CSS.into())),
         "/search.js"=>Ok((200,"text/javascript; charset=utf-8",JS.into())),
         "/health"=>Ok((200,JSON,json!({"status":"ok","indexed_pages":index.count()?}).to_string())),
@@ -315,21 +367,29 @@ fn handle(index: &Index, target: &str, method: &Method) -> Result<(u16, &'static
                 return Ok((400,JSON,json!({"error":"lat, lon and radius_km required"}).to_string()));
             };
             if !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lon) ||
-                !(0.01..=500.0).contains(&radius) || crate::query::parse(&q).expression.is_empty() {
+                !(0.01..=500.0).contains(&radius) || crate::query::parse(&q).expression.is_empty() || crate::query::parse(&q).url_contains.is_some() {
                 return Ok((400,JSON,json!({"error":"invalid local query"}).to_string()));
             }
             Ok((200,JSON,json!({"results":index.local_search(&q,lat,lon,radius,limit)?,"source":"imported listings"}).to_string()))
         },
         "/api/v1/shopping"=>{
             let currency=param("currency");
-            if currency.len()!=3 || !currency.bytes().all(|c|c.is_ascii_uppercase()) || crate::query::parse(&q).expression.is_empty() {
+            if currency.len()!=3 || !currency.bytes().all(|c|c.is_ascii_uppercase()) || crate::query::parse(&q).expression.is_empty() || crate::query::parse(&q).url_contains.is_some() {
                 return Ok((400,JSON,json!({"error":"search term and uppercase currency code required"}).to_string()));
             }
             Ok((200,JSON,json!({"results":index.shopping_search(&q,&currency,param("sort")=="price",limit)?,"source":"imported listings; not live quotes"}).to_string()))
         },
         "/api/v1/search"=>{
-            let results=match tab{"images"=>json!(index.media_search(&processed,"image",limit)?),"videos"=>json!(index.media_search(&processed,"video",limit)?),_=>json!(index.search_tab(&processed,limit,tab=="articles")?)};
-            Ok((200,JSON,json!({"query":q,"tab":tab,"results":results,"correction":index.correction(&q)?,"indexed_pages":index.count()?}).to_string()))
+            if matches!(tab,"images"|"videos") {
+                let kind=if tab=="images"{"image"}else{"video"};
+                let results=index.media_search(&processed,kind,limit)?;
+                return Ok((200,JSON,json!({"query":q,"tab":tab,"results":results,"correction":null,"indexed_pages":index.count()?}).to_string()));
+            }
+            let page=index.search_page(&processed,limit,page,tab=="articles")?;
+            let correction=if page.results.is_empty() && page.page==1 {index.correction(&q)?} else {None};
+            Ok((200,JSON,json!({"query":q,"tab":tab,"results":page.results,"correction":correction,
+                "indexed_pages":index.count()?,"page":page.page,"per_page":page.per_page,
+                "window_results":page.window_results,"has_next":page.has_next,"candidate_cap_reached":page.candidate_cap_reached}).to_string()))
         },
         "/preview"=>match index.preview(&param("url"))?{
             Some(p)=>Ok((200,HTML,format!("<!doctype html><html lang='en'><meta charset='utf-8'><link rel='stylesheet' href='/style.css'><main><a href='/'>Akṣaya</a><h1>{}</h1><a href='{}' rel='noreferrer noopener'>Original page</a><p>Partial indexed-text preview (up to 1,000 characters; may be outdated).</p><article>{}</article></main></html>",escape(&p.title),escape(&p.url),escape(&p.text)))),
@@ -341,6 +401,31 @@ fn handle(index: &Index, target: &str, method: &Method) -> Result<(u16, &'static
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn paginated_http_results() -> Result<()> {
+        let mut index = Index::open(":memory:")?;
+        for i in 0..25 {
+            index.upsert(&crate::index::Page {
+                url: format!("https://example.org/{i}"),
+                title: format!("Rust {i}"),
+                body: format!("Rust resource {i}"),
+                links: vec![],
+            })?;
+        }
+        let (code, _, body) = handle(&index, "/api/v1/search?q=rust&limit=5&page=2", &Method::Get)?;
+        let json: serde_json::Value = serde_json::from_str(&body)?;
+        assert_eq!(code, 200);
+        assert_eq!(json["page"], 2);
+        assert_eq!(json["results"].as_array().unwrap().len(), 5);
+        assert_eq!(json["has_next"], true);
+        assert!(handle(&index, "/search?q=rust&page=2", &Method::Get)?
+            .2
+            .contains("Previous"));
+        assert!(handle(&index, "/search?q=rust", &Method::Get)?
+            .2
+            .contains("Next"));
+        Ok(())
+    }
     #[test]
     fn html_escapes_and_api_responds() -> Result<()> {
         let index = Index::open(":memory:")?;

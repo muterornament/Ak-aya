@@ -642,8 +642,7 @@ pub fn crawl(index: &mut Index, seed: &str, config: CrawlConfig) -> Result<Crawl
             stats.blocked += 1;
         } else if parsed.page.body.is_empty() {
             stats.failed += 1;
-        } else if index.upsert(&parsed.page)? {
-            index.update_metadata(url.as_str(), &parsed.metadata)?;
+        } else if index.upsert_with_metadata(&parsed.page, &parsed.metadata)? {
             stats.indexed += 1;
         } else {
             stats.duplicate += 1;

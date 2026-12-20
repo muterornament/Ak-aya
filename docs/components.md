@@ -21,7 +21,7 @@ All component branches are workstreams derived from the integrated `akshaya-sear
 | [akshaya-search-ai](https://github.com/muterornament/Ak-aya/tree/akshaya-search-ai) | Semantic retrieval, QA, AI overview and citations | Labeled extractive previews; AI models and grounded generation planned |
 | [akshaya-search-rattle](https://github.com/muterornament/Ak-aya/tree/akshaya-search-rattle) | Rattle and AnTT policies, portable body projection, optional proof build | Runtime policy source integrated and tested; proof build unvalidated |
 
-The v0.4.0 integrated snapshot is shared across the component workstreams. The native C/C++ kernels and low-memory profiles are common infrastructure, not independently deployed services.
+The v0.5.0 integrated engine adds bounded pagination, staged snippets, field queries, atomic crawl metadata and corpus ingestion. Component branches can be fast-forwarded to the tested integrated snapshot. The native C/C++ kernels and low-memory profiles are common infrastructure, not independently deployed services.
 
 ## Ownership and merge policy
 

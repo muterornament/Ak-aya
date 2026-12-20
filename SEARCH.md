@@ -59,6 +59,33 @@ GET /api/v1/search?q=rust&tab=articles
 GET /api/v1/instant?q=45%20*%2018
 ```
 
+## v0.5.0 — staged retrieval and corpus ingestion
+
+- **Two-pass retrieval:** rank compact candidate records with weighted BM25, local PageRank, same-host near-duplicate grouping and domain diversity, then generate highlighted snippets only for the displayed results. Both passes use a single read snapshot. Explicit `nosnippet` is enforced; result cards no longer fetch preview text simply to check availability.
+- **Result pages:** the web/articles UI and REST API expose page navigation, with at most 250 pre-rerank candidates per query. Each page contains 1–50 results (20 in the UI); the candidate window is fixed across pages on an unchanged index. `window_results` is not a corpus-wide match count. Ingestion can reorder rankings between requests. Image/video search remains unpaginated.
+- **New query tools:** `intitle:rust`, `intitle:"memory safety"`, `inurl:guide`, `match:any`, and filter-only browsing (`site:example.org`, `filetype:txt`, `past:week`). `match:any` requires one of the unprefixed terms in addition to every `+` required term or title condition. `inurl:` is an ASCII-case-insensitive literal substring. Empty and exclusion-only searches remain empty. Title/URL filters are web/article features. Filter-only results are sorted by index recency and ranking signal, not text relevance.
+- **Spelling:** bounded optimal-string-alignment (adjacent transpositions count as one edit) using stack rows, with up to two bounded vocabulary prefix ranges per word. It is a suggestion, never a silent rewrite; it is not a complete dictionary.
+- **Atomic indexing:** crawler content, fingerprints, links, media and permission metadata commit together. Repeated unchanged bodies reuse stored fingerprints; normal bodies are borrowed instead of being copied. A host index supports metadata lookup. Existing v0.4.0 databases migrate additively on open.
+
+### Import your own document corpus
+
+```sh
+cargo run --release --locked -- --memory ultra import-pages examples/documents.jsonl
+cargo run --release --locked -- search "independent search"
+cargo run --release --locked -- serve
+```
+
+Each UTF-8 JSONL record has an HTTP(S) source URL, title, plain text and optional links, `article`, `allow_preview` (default false), and `allow_snippet` (default true). Example URLs in the supplied sample are illustrative, not fetched webpages. Only import material you own or have permission to index. The command does not fetch URLs or bypass crawl directives. One record is committed at a time; if an invalid row fails, earlier rows remain committed. Split large feeds into batches of at most 10,000 records. Body size follows the selected memory profile; invalid/oversized records are rejected instead of truncated. Previews cannot override a false snippet permission.
+
+```text
+GET /api/v1/search?q=rust+memory&limit=20&page=2
+GET /api/v1/search?q=site%3Aexample.org&limit=20&page=1
+```
+
+Pagination fields: `page`, `per_page`, `window_results`, `has_next`, and `candidate_cap_reached` (the candidate cap was reached, not proof of more accessible results).
+
+Native release-build artifacts and the sample feed are uploaded to the [search CI workflow](https://github.com/muterornament/Ak-aya/actions/workflows/search-ci.yml) for each Windows, Linux and macOS runner; artifacts may require GitHub sign-in. The project still uses the existing SQLite schema and Rust/C/C++ toolchain, with no new external runtime or ML dependency.
+
 ## v0.4.0 — low-memory native engine
 
 Rust remains the runtime for safe ownership, networking, indexing, query handling and storage. C performs allocation-free PageRank accumulation in fixed batches. C++ performs in-place SimHash sorting and voting. The C ABI passes borrowed, length-checked arrays; Rust owns their allocation and lifetime. SQLite is already native C. Rattle remains an optional policy/proof workstream; no Rattle compiler or proof runtime is required to search.

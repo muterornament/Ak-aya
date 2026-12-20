@@ -5,15 +5,15 @@ This is a living checklist. "Baseline" means implemented for the independently c
 | Requested feature | Status / boundary |
 | --- | --- |
 | Autocomplete | Baseline: index vocabulary prefix range, frequency-ordered within a bounded candidate set; browser datalist and JSON endpoint, no query tracking. No popularity/trends collection yet. |
-| Spell correction | Baseline: bounded first-letter corpus candidates + Unicode scalar Levenshtein; suggests short multiword typos, not automatic rewrites. |
+| Spell correction | Baseline: bounded two-prefix corpus candidates + stack-based Unicode optimal string alignment (including transpositions); suggests short multiword typos, not automatic rewrites. |
 | Synonyms and semantic search | Partial: opt-in small curated English synonym set; multilingual thesauri, embedding retrieval and hybrid reranking planned. |
 | Natural language questions | Partial: simple what-is/who-is/define prefixes yield labeled source excerpts; no fact verification or conversational QA. |
 | Multilingual/transliteration | Partial: Unicode FTS5, queries preserve Unicode marks; language-specific segmentation and phonetic Tamil/Hindi transliteration, translation and detection planned. |
-| Exact phrase, inclusion/exclusion, site | Baseline: quoted phrase, +term, -term, host and subdomain filters. All positive terms currently required. |
+| Exact phrase, inclusion/exclusion, site | Baseline: quoted phrase, +term, -term, host and subdomain filters. Positive terms all required by default; explicit match:any, intitle:, inurl: and filter-only web search. |
 | File type | Baseline: indexed HTML and plain text (html/txt). PDF, office and other formats need parsers and permissions. |
 | Dates and time | Baseline: date ranges via after:/before:, time windows via past:hour/day/week/month/year, using indexing time in UTC, not publication time. |
 | SafeSearch | Planned: content classifiers and age-aware policy. No external media previews by default is a privacy measure, not SafeSearch. |
-| Dynamic snippets | Baseline FTS5 query snippets with escaped highlighted spans; honor nosnippet. |
+| Dynamic snippets | Baseline FTS5 query snippets generated only after ranking/page selection, with escaped highlighted spans; honor nosnippet. |
 | Featured snippets | Partial source excerpt for simple questions; clearly labeled, not a factual answer. |
 | Knowledge graph | Planned: entity reconciliation, licensed facts, provenance and updates. |
 | Sitelinks | Baseline top web result links to up to three indexed same-host destinations. |
