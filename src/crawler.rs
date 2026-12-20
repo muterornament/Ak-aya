@@ -1,11 +1,12 @@
 use crate::{
+    catalog::{Media, Metadata},
     index::{Index, Page},
     BOT, USER_AGENT,
 };
 use anyhow::{bail, Context, Result};
 use reqwest::{
     blocking::{Client, Response},
-    header::CONTENT_TYPE,
+    header::{CONTENT_TYPE, ETAG, IF_MODIFIED_SINCE, IF_NONE_MATCH, LAST_MODIFIED},
     redirect::Policy,
     StatusCode,
 };
@@ -47,6 +48,7 @@ pub struct CrawlStats {
     pub attempted: usize,
     pub indexed: usize,
     pub duplicate: usize,
+    pub not_modified: usize,
     pub blocked: usize,
     pub failed: usize,
 }
@@ -165,6 +167,7 @@ fn compact_text<'a>(parts: impl Iterator<Item = &'a str>, ceiling: usize) -> Str
 struct Parsed {
     page: Page,
     noindex: bool,
+    metadata: Metadata,
 }
 
 fn parse_html(url: &Url, source: &str, header_robots: &str) -> Parsed {
@@ -178,12 +181,19 @@ fn parse_html(url: &Url, source: &str, header_robots: &str) -> Parsed {
         .unwrap_or_else(|| url.as_str().to_owned());
     let mut noindex = has_directive(header_robots, "noindex");
     let mut nofollow = has_directive(header_robots, "nofollow");
+    let mut nosnippet = has_directive(header_robots, "nosnippet");
+    let mut noarchive =
+        has_directive(header_robots, "noarchive") || has_directive(header_robots, "nosnippet");
+    let mut noimageindex = has_directive(header_robots, "noimageindex");
     for meta in doc.select(&selector("meta[name][content]")) {
         let name = meta.value().attr("name").unwrap_or_default();
         if name.eq_ignore_ascii_case("robots") || name.eq_ignore_ascii_case(BOT) {
             let content = meta.value().attr("content").unwrap_or_default();
             noindex |= has_directive(content, "noindex");
             nofollow |= has_directive(content, "nofollow");
+            nosnippet |= has_directive(content, "nosnippet");
+            noarchive |= has_directive(content, "noarchive") || has_directive(content, "nosnippet");
+            noimageindex |= has_directive(content, "noimageindex");
         }
     }
     let body = doc
@@ -238,7 +248,61 @@ fn parse_html(url: &Url, source: &str, header_robots: &str) -> Parsed {
             }
         }
     }
+    let article = doc.select(&selector("meta[property][content]")).any(|el| {
+        let property = el.value().attr("property").unwrap_or("");
+        let content = el.value().attr("content").unwrap_or("");
+        (property.eq_ignore_ascii_case("og:type") && content.eq_ignore_ascii_case("article"))
+            || property.eq_ignore_ascii_case("article:published_time")
+    });
+    let mut media = Vec::new();
+    let mut media_seen = HashSet::new();
+    for el in doc.select(&selector("img[src],video[src],video source[src]")) {
+        let kind = if el.value().name() == "img" {
+            "image"
+        } else {
+            "video"
+        };
+        if kind == "image" && noimageindex {
+            continue;
+        }
+        let Some(raw) = el.value().attr("src") else {
+            continue;
+        };
+        let Some(target) = url.join(raw).ok().and_then(normalize) else {
+            continue;
+        };
+        if !media_seen.insert((kind, target.to_string())) {
+            continue;
+        }
+        let alt = el
+            .value()
+            .attr("alt")
+            .or_else(|| el.value().attr("title"))
+            .unwrap_or("");
+        let label = compact_text([title.as_str(), alt].into_iter(), 512);
+        media.push(Media {
+            kind: kind.into(),
+            url: target.to_string(),
+            label,
+            width: el.value().attr("width").and_then(|s| s.parse::<u32>().ok()),
+            height: el
+                .value()
+                .attr("height")
+                .and_then(|s| s.parse::<u32>().ok()),
+        });
+        if media.len() >= 32 {
+            break;
+        }
+    }
     Parsed {
+        metadata: Metadata {
+            filetype: "html".into(),
+            article,
+            cache_allowed: !noarchive,
+            snippet_allowed: !nosnippet,
+            media,
+            ..Default::default()
+        },
         page: Page {
             url: url.to_string(),
             title,
@@ -246,6 +310,29 @@ fn parse_html(url: &Url, source: &str, header_robots: &str) -> Parsed {
             links,
         },
         noindex,
+    }
+}
+
+fn enqueue_links(
+    links: impl IntoIterator<Item = String>,
+    origin: &url::Origin,
+    depth: usize,
+    cap: usize,
+    queue: &mut VecDeque<(Url, usize)>,
+    discovered: &mut HashSet<String>,
+) {
+    if depth >= MAX_DEPTH {
+        return;
+    }
+    for target in links {
+        if discovered.len() >= cap {
+            break;
+        }
+        if let Some(u) = Url::parse(&target).ok().and_then(normalize) {
+            if &u.origin() == origin && discovered.insert(u.to_string()) {
+                queue.push_back((u, depth + 1));
+            }
+        }
     }
 }
 
@@ -279,6 +366,7 @@ pub fn crawl(index: &mut Index, seed: &str, config: CrawlConfig) -> Result<Crawl
             break;
         }
         if !robot_allowed(&robots, &url) {
+            index.remove(url.as_str())?;
             stats.blocked += 1;
             continue;
         }
@@ -288,7 +376,15 @@ pub fn crawl(index: &mut Index, seed: &str, config: CrawlConfig) -> Result<Crawl
         }
         last_request = Instant::now();
         stats.attempted += 1;
-        let response = match client.get(url.clone()).send() {
+        let (etag, last_modified) = index.validators(url.as_str())?;
+        let mut request = client.get(url.clone());
+        if let Some(v) = etag {
+            request = request.header(IF_NONE_MATCH, v);
+        }
+        if let Some(v) = last_modified {
+            request = request.header(IF_MODIFIED_SINCE, v);
+        }
+        let response = match request.send() {
             Ok(r) => r,
             Err(e) => {
                 eprintln!("fetch {url}: {e}");
@@ -296,6 +392,40 @@ pub fn crawl(index: &mut Index, seed: &str, config: CrawlConfig) -> Result<Crawl
                 continue;
             }
         };
+        if response.status() == StatusCode::NOT_MODIFIED {
+            let directives = response
+                .headers()
+                .get_all("x-robots-tag")
+                .iter()
+                .filter_map(|h| h.to_str().ok())
+                .collect::<Vec<_>>()
+                .join(",");
+            // A new restrictive directive on a 304 conservatively invalidates the stored page.
+            if [
+                "noindex",
+                "nofollow",
+                "noarchive",
+                "nosnippet",
+                "noimageindex",
+            ]
+            .iter()
+            .any(|d| has_directive(&directives, d))
+            {
+                index.remove(url.as_str())?;
+                stats.blocked += 1;
+                continue;
+            }
+            enqueue_links(
+                index.known_links(url.as_str())?,
+                &origin,
+                depth,
+                frontier_cap,
+                &mut queue,
+                &mut discovered,
+            );
+            stats.not_modified += 1;
+            continue;
+        }
         if matches!(
             response.status(),
             StatusCode::TOO_MANY_REQUESTS | StatusCode::SERVICE_UNAVAILABLE
@@ -317,8 +447,14 @@ pub fn crawl(index: &mut Index, seed: &str, config: CrawlConfig) -> Result<Crawl
             .headers()
             .get(CONTENT_TYPE)
             .and_then(|h| h.to_str().ok())
-            .unwrap_or("");
-        if !(mime.starts_with("text/html") || mime.starts_with("application/xhtml+xml")) {
+            .unwrap_or("")
+            .split(';')
+            .next()
+            .unwrap_or("")
+            .trim()
+            .to_ascii_lowercase();
+        let html = matches!(mime.as_str(), "text/html" | "application/xhtml+xml");
+        if !html && mime != "text/plain" {
             stats.failed += 1;
             continue;
         }
@@ -329,6 +465,18 @@ pub fn crawl(index: &mut Index, seed: &str, config: CrawlConfig) -> Result<Crawl
             .filter_map(|h| h.to_str().ok())
             .collect::<Vec<_>>()
             .join(",");
+        let etag = response
+            .headers()
+            .get(ETAG)
+            .and_then(|v| v.to_str().ok())
+            .filter(|v| v.len() <= 512)
+            .map(str::to_owned);
+        let last_modified = response
+            .headers()
+            .get(LAST_MODIFIED)
+            .and_then(|v| v.to_str().ok())
+            .filter(|v| v.len() <= 128)
+            .map(str::to_owned);
         let source = match read_bounded(response, MAX_RESPONSE) {
             Ok(s) => s,
             Err(e) => {
@@ -337,25 +485,49 @@ pub fn crawl(index: &mut Index, seed: &str, config: CrawlConfig) -> Result<Crawl
                 continue;
             }
         };
-        let parsed = parse_html(&url, &source, &header);
-        if depth < MAX_DEPTH {
-            for (target, _) in &parsed.page.links {
-                if discovered.len() >= frontier_cap {
-                    break;
-                }
-                if let Ok(target_url) = Url::parse(target) {
-                    if target_url.origin() == origin && discovered.insert(target.clone()) {
-                        queue.push_back((target_url, depth + 1));
-                    }
-                }
+        let mut parsed = if html {
+            parse_html(&url, &source, &header)
+        } else {
+            Parsed {
+                page: Page {
+                    url: url.to_string(),
+                    title: url
+                        .path()
+                        .rsplit('/')
+                        .next()
+                        .filter(|s| !s.is_empty())
+                        .unwrap_or("Text document")
+                        .into(),
+                    body: compact_text([source.as_str()].into_iter(), MAX_TEXT),
+                    links: vec![],
+                },
+                noindex: has_directive(&header, "noindex"),
+                metadata: Metadata {
+                    filetype: "txt".into(),
+                    cache_allowed: !has_directive(&header, "noarchive")
+                        && !has_directive(&header, "nosnippet"),
+                    snippet_allowed: !has_directive(&header, "nosnippet"),
+                    ..Default::default()
+                },
             }
-        }
+        };
+        parsed.metadata.etag = etag;
+        parsed.metadata.last_modified = last_modified;
+        enqueue_links(
+            parsed.page.links.iter().map(|(url, _)| url.clone()),
+            &origin,
+            depth,
+            frontier_cap,
+            &mut queue,
+            &mut discovered,
+        );
         if parsed.noindex {
             index.remove(url.as_str())?;
             stats.blocked += 1;
         } else if parsed.page.body.is_empty() {
             stats.failed += 1;
         } else if index.upsert(&parsed.page)? {
+            index.update_metadata(url.as_str(), &parsed.metadata)?;
             stats.indexed += 1;
         } else {
             stats.duplicate += 1;

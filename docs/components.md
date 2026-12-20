@@ -1,0 +1,34 @@
+# Search development branches
+
+All component branches are workstreams derived from the integrated `akshaya-search` branch. Each starts with the same runnable engine and shared contracts. Changes should be submitted as focused PRs to `akshaya-search`, not directly to the ecosystem `main` branch. Component branches are not separate running services; this avoids fragmented indexes, duplicated dependencies and disconnected search experiences.
+
+| Branch | Scope | Current baseline |
+| --- | --- | --- |
+| [akshaya-search-crawler](https://github.com/muterornament/Ak-aya/tree/akshaya-search-crawler) | Crawling, frontier, robots, conditional HTTP, discovery | Working crawler and recrawl validators |
+| [akshaya-search-indexer](https://github.com/muterornament/Ak-aya/tree/akshaya-search-indexer) | Storage, indexing, metadata, content formats and previews | FTS5 HTML/text + media metadata |
+| [akshaya-search-ranking](https://github.com/muterornament/Ak-aya/tree/akshaya-search-ranking) | BM25, PageRank, quality evaluation and ranking signals | Working BM25 and PageRank |
+| [akshaya-search-query](https://github.com/muterornament/Ak-aya/tree/akshaya-search-query) | Operators, search suggestions, spell correction, filters | Working operators, corpus suggestions, conservative correction |
+| [akshaya-search-language](https://github.com/muterornament/Ak-aya/tree/akshaya-search-language) | Language detection, normalization, transliteration, translation, synonyms | Unicode query/index foundation; advanced processing planned |
+| [akshaya-search-serp](https://github.com/muterornament/Ak-aya/tree/akshaya-search-serp) | Rich results, snippets, sitelinks, related search, featured answers, knowledge graph | Highlighting, indexed sitelinks, related terms, labeled source excerpts |
+| [akshaya-search-images](https://github.com/muterornament/Ak-aya/tree/akshaya-search-images) | Image indexing, dimensions, visual filters, reverse search | Image URL/alt metadata search, no external preview fetch |
+| [akshaya-search-videos](https://github.com/muterornament/Ak-aya/tree/akshaya-search-videos) | Video search, duration, previews, transcripts | Embedded video URL/label metadata search |
+| [akshaya-search-news](https://github.com/muterornament/Ak-aya/tree/akshaya-search-news) | News, freshness, source verification, topic clusters | Article metadata tab (not verified news) |
+| [akshaya-search-local](https://github.com/muterornament/Ak-aya/tree/akshaya-search-local) | Maps, business discovery, directions and geographic search | Planned location/provider integration |
+| [akshaya-search-shopping](https://github.com/muterornament/Ak-aya/tree/akshaya-search-shopping) | Product feeds, price comparison, availability and reviews | Planned commerce data ingestion |
+| [akshaya-search-instant](https://github.com/muterornament/Ak-aya/tree/akshaya-search-instant) | Calculator, converter, weather, trackers, dictionary, timers | Offline math/unit conversions + timer, stopwatch, color picker UI |
+| [akshaya-search-privacy](https://github.com/muterornament/Ak-aya/tree/akshaya-search-privacy) | Privacy, settings, accessibility, history, collections and page previews | Local opt-in history/saving, dark theme, previews respecting directives |
+| [akshaya-search-safety](https://github.com/muterornament/Ak-aya/tree/akshaya-search-safety) | SafeSearch, malicious URL and spam mitigation, auditability | Fetch safeguards and no automatic external media requests; classification planned |
+| [akshaya-search-ai](https://github.com/muterornament/Ak-aya/tree/akshaya-search-ai) | Semantic retrieval, QA, AI overview and citations | Labeled extractive previews; AI models and grounded generation planned |
+
+## Ownership and merge policy
+
+- Crawler owns `src/crawler.rs`: stay within trusted crawl scope, respect site directives and request budgets, never introduce user-triggered unrestricted server fetches.
+- Indexer owns `src/index.rs` and `src/catalog.rs`: durable schema migrations, data provenance, deletion and deduplication.
+- Ranking owns relevance evaluation and score functions in the index; changes need corpus tests, resource and ranking measurements.
+- Query/language own `src/query.rs`, corpus-vocabulary API, and language experiments; never inject raw query syntax or silently rewrite user queries.
+- SERP and verticals own presentation/API contracts in `src/web.rs` and metadata extensions; unsupported domains are not shown as live results.
+- Instant owns `src/instant.rs` and new provider adapters; local tools should work offline and live responses must carry source/time.
+- Privacy and safety own opt-in browser storage, content controls, network safeguards and tests; default privacy is preserved.
+- AI owns opt-in model adapters and evaluation; cite indexed sources, do not fabricate answers, and make model cost/budgets explicit.
+
+Component workstreams share code and sometimes touch the same modules. Open focused pull requests, review conflicts, and periodically sync with `akshaya-search`. The automatic full CI matrix runs on the integration branch and pull requests to it. Avoid creating a complete build matrix for each initially identical branch.
