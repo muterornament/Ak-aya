@@ -10,7 +10,7 @@ The project is designed around privacy, low resource consumption, broad hardware
 
 ## Project status
 
-Akṣaya is in early development. **Akṣaya Search v0.2.1** is the first working service. The additional ecosystem services in the roadmap are proposed; current Search component baselines and planned work are distinguished below. Individual services will only be marked implemented after they have runnable code and verified tests.
+Akṣaya is in early development. **Akṣaya Search v0.3.0** is the first working service. The additional ecosystem services in the roadmap are proposed; current Search component baselines and planned work are distinguished below. Individual services will only be marked implemented after they have runnable code and verified tests.
 
 ## The Akṣaya ecosystem
 
@@ -26,30 +26,30 @@ Search already includes a Rust HTTP crawler, robots.txt handling, SQLite FTS5 in
 
 ## Search engine component branches
 
-Akṣaya Search is developed as one integrated Rust engine with an experimental Rattle policy layer. Component branches start from tested integration commits (v0.2.0 for the original workstreams; v0.2.1 for Rattle). Component changes flow back to `akshaya-search` through focused pull requests; `main` remains the ecosystem integration reference. These branches are not independently deployed copies of the search engine.
+Akṣaya Search is developed as one integrated Rust engine with an experimental Rattle policy layer. The crawler, indexer, ranking, query, language, local, shopping and Rattle workstreams have been synchronized to v0.3.0; other workstreams retain their v0.2.0 baseline. Component changes flow back to `akshaya-search` through focused pull requests; `main` remains the ecosystem integration reference. These branches are not independently deployed copies of the search engine.
 
 | Component branch | Responsibility | Current baseline |
 | --- | --- | --- |
-| [Crawler](https://github.com/muterornament/Ak-aya/tree/akshaya-search-crawler) | HTTP fetching, robots.txt, URL frontier, conditional recrawling | Working |
-| [Indexer](https://github.com/muterornament/Ak-aya/tree/akshaya-search-indexer) | SQLite FTS index, metadata, file types and deletion | Working |
-| [Ranking](https://github.com/muterornament/Ak-aya/tree/akshaya-search-ranking) | BM25, PageRank, link signals and relevance evaluation | Working |
-| [Query](https://github.com/muterornament/Ak-aya/tree/akshaya-search-query) | Operators, filters, suggestions and spelling correction | Working baseline |
-| [Language](https://github.com/muterornament/Ak-aya/tree/akshaya-search-language) | Multilingual normalization, transliteration, synonyms and translation | Partial / planned |
+| [Crawler](https://github.com/muterornament/Ak-aya/tree/akshaya-search-crawler) | HTTP fetching, robots.txt, URL frontier, conditional recrawling | Persistent jobs, sitemaps, same-origin redirects, retry/backoff |
+| [Indexer](https://github.com/muterornament/Ak-aya/tree/akshaya-search-indexer) | SQLite FTS index, metadata, file types and deletion | FTS maintenance, integrity checks and document fingerprints |
+| [Ranking](https://github.com/muterornament/Ak-aya/tree/akshaya-search-ranking) | BM25, PageRank, link signals and relevance evaluation | SimHash duplicate grouping, host diversity, nDCG/MRR/recall |
+| [Query](https://github.com/muterornament/Ak-aya/tree/akshaya-search-query) | Operators, filters, suggestions and spelling correction | Multiword suggestions, indexed-time sort and opt-in synonyms |
+| [Language](https://github.com/muterornament/Ak-aya/tree/akshaya-search-language) | Multilingual normalization, transliteration, synonyms and translation | Unicode indexing plus small English synonym set |
 | [Rich results](https://github.com/muterornament/Ak-aya/tree/akshaya-search-serp) | Highlighted snippets, sitelinks, related terms, knowledge panels and PAA | Working baseline |
 | [Images](https://github.com/muterornament/Ak-aya/tree/akshaya-search-images) | Image metadata, image filters and reverse image discovery | Metadata prototype |
 | [Videos](https://github.com/muterornament/Ak-aya/tree/akshaya-search-videos) | Embedded video indexing, transcripts, duration and previews | Metadata prototype |
 | [News](https://github.com/muterornament/Ak-aya/tree/akshaya-search-news) | Article metadata, verified publishers and freshness | Article prototype |
-| [Local](https://github.com/muterornament/Ak-aya/tree/akshaya-search-local) | Geo-index, maps, business data and directions | Planned |
-| [Shopping](https://github.com/muterornament/Ak-aya/tree/akshaya-search-shopping) | Product feeds, shopping search and comparisons | Planned |
+| [Local](https://github.com/muterornament/Ak-aya/tree/akshaya-search-local) | Geo-index, maps, business data and directions | Imported place search API and distance ranking; maps planned |
+| [Shopping](https://github.com/muterornament/Ak-aya/tree/akshaya-search-shopping) | Product feeds, shopping search and comparisons | Imported product search API and same-currency price comparison |
 | [Instant tools](https://github.com/muterornament/Ak-aya/tree/akshaya-search-instant) | Offline arithmetic, conversions, timer, stopwatch; future live tools | Working offline baseline |
 | [Privacy](https://github.com/muterornament/Ak-aya/tree/akshaya-search-privacy) | Opt-in local history/collections, accessibility and permitted text previews | Working baseline |
 | [Safety](https://github.com/muterornament/Ak-aya/tree/akshaya-search-safety) | SafeSearch, spam and malicious-content controls | Fetch safeguards / planned classification |
 | [AI](https://github.com/muterornament/Ak-aya/tree/akshaya-search-ai) | Optional semantic retrieval, question answering and cited AI synthesis | Extractive baseline / planned AI |
-| [Rattle](https://github.com/muterornament/Ak-aya/tree/akshaya-search-rattle) | Original Rattle/AnTT resource policies, portable source-body projection and optional proof harness | Runtime integrated; formal verification pending |
+| [Rattle](https://github.com/muterornament/Ak-aya/tree/akshaya-search-rattle) | Original Rattle/AnTT resource policies, portable source-body projection and optional proof harness | Four runtime resource policies integrated; formal verification pending |
 
 Read the [Search feature matrix](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/feature-matrix.md) for every requested capability, its current implementation limits and candidate open-source integrations. See the [component ownership and merge policy](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/components.md).
 
-Search v0.2.0 adds quoted phrases, exclusion and site/filetype/indexed-time filters, corpus-driven autocomplete and typo suggestions, indexed image/video/article metadata, source excerpts, snippets, sitelinks, local history and saved pages, permitted text previews and offline instant tools. Live data, SafeSearch classifiers, full AI summaries, geospatial and shopping feeds remain planned. The browser retains no server-side query history. v0.2.1 adds original Rattle-authored policies for result limits, ranking candidate sizes and crawler frontier limits, used by the Rust runtime; native Rattle proof checking is pending. [Rattle architecture and build guide](https://github.com/muterornament/Ak-aya/blob/akshaya-search/experimental/rattle/README.md).
+Search v0.2.0 adds quoted phrases, exclusion and site/filetype/indexed-time filters, corpus-driven autocomplete and typo suggestions, indexed image/video/article metadata, source excerpts, snippets, sitelinks, local history and saved pages, permitted text previews and offline instant tools. Live data, SafeSearch classifiers and full AI summaries remain planned. The browser retains no server-side query history. v0.2.1 adds original Rattle-authored policies for result limits, ranking candidate sizes and crawler frontier limits, used by the Rust runtime; native Rattle proof checking is pending. v0.3.0 adds durable crawl scheduling, bounded sitemap/redirect discovery, retry policy, near-duplicate fingerprints, host diversification, relevance evaluation, query improvements, offline structured place/product ingestion, and index maintenance. Local and shopping engines require licensed operator feeds, and do not provide live maps or prices. [Rattle architecture and build guide](https://github.com/muterornament/Ak-aya/blob/akshaya-search/experimental/rattle/README.md).
 
 ### Service roadmap
 
