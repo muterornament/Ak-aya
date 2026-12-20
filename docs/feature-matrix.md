@@ -5,8 +5,8 @@ This is a living checklist. "Baseline" means implemented for the independently c
 | Requested feature | Status / boundary |
 | --- | --- |
 | Autocomplete | Baseline: index vocabulary prefix range, frequency-ordered within a bounded candidate set; browser datalist and JSON endpoint, no query tracking. No popularity/trends collection yet. |
-| Spell correction | Baseline: bounded first-letter corpus candidates + Unicode scalar Levenshtein; suggests only single-word typos, not automatic rewrites. |
-| Synonyms and semantic search | Planned: curated multilingual thesauri, optional embedding retrieval, hybrid reranking. |
+| Spell correction | Baseline: bounded first-letter corpus candidates + Unicode scalar Levenshtein; suggests short multiword typos, not automatic rewrites. |
+| Synonyms and semantic search | Partial: opt-in small curated English synonym set; multilingual thesauri, embedding retrieval and hybrid reranking planned. |
 | Natural language questions | Partial: simple what-is/who-is/define prefixes yield labeled source excerpts; no fact verification or conversational QA. |
 | Multilingual/transliteration | Partial: Unicode FTS5, queries preserve Unicode marks; language-specific segmentation and phonetic Tamil/Hindi transliteration, translation and detection planned. |
 | Exact phrase, inclusion/exclusion, site | Baseline: quoted phrase, +term, -term, host and subdomain filters. All positive terms currently required. |
@@ -22,8 +22,8 @@ This is a living checklist. "Baseline" means implemented for the independently c
 | Image search | Baseline searchable image label/source metadata and known dimensions; remote image loading disabled. Color/aspect filters, reverse search, safe thumbnails planned. |
 | Video search | Baseline searchable embedded video URL/label metadata. Preview, transcripts, duration, filtering and media analysis planned. |
 | News | Partial article metadata tab using self-declared HTML metadata; verified publishers, publication-date ordering and breaking topics planned. |
-| Maps and local | Planned: licensed geographic/business sources, geocoding and routing. No fabricated places/ratings. |
-| Shopping | Planned: opted-in merchant feeds, provenance, current prices, stock and reviews. |
+| Maps and local | Partial: operator-supplied geotagged listings, FTS and great-circle distance API. Geocoding, map rendering, routing and licensed providers planned. |
+| Shopping | Partial: operator-imported feeds with source/time and same-currency price sorting. Live stock, prices, reviews and provider connectors planned. |
 | Calculator/units | Baseline bounded arithmetic parser and offline length, mass, time, Celsius/Fahrenheit conversions. Live currency rates planned. |
 | Weather, dictionary, live trackers | Planned provider connectors. Source timestamps, access terms and attribution mandatory. |
 | Timers, stopwatch, color picker | Baseline interactive browser utilities, local execution; timer is tab-scoped, no background alarms guarantee. |

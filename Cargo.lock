@@ -17,11 +17,13 @@ dependencies = [
 
 [[package]]
 name = "akshaya-search"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "anyhow",
+ "httpdate",
  "reqwest",
  "robotstxt",
+ "roxmltree",
  "rusqlite",
  "scraper",
  "serde",
@@ -1041,6 +1043,15 @@ name = "robotstxt"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bbc52377db80e3fec3a2c748ca603b8b6cacdd34ff89ff4b742a635361d4b4a7"
+
+[[package]]
+name = "roxmltree"
+version = "0.21.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a9cd7b33b8883867a277a43930e18c9ba8a6e0c4950fddc95e4bab50609787a"
+dependencies = [
+ "memchr",
+]
 
 [[package]]
 name = "rusqlite"

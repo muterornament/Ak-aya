@@ -102,6 +102,9 @@ impl Index {
              END;"
         )?;
         crate::catalog::schema(&conn)?;
+        crate::scheduler::schema(&conn)?;
+        crate::ranking::schema(&conn)?;
+        crate::vertical::schema(&conn)?;
         Ok(Self { conn })
     }
 
@@ -163,6 +166,7 @@ impl Index {
             "INSERT OR IGNORE INTO page_meta(page_id,indexed_at) VALUES(?1,unixepoch())",
             [id],
         )?;
+        crate::ranking::write_fingerprint(&tx, id, &body)?;
         tx.execute("DELETE FROM edges WHERE source=?1", [id])?;
         for (target, anchor) in page.links.iter().take(64) {
             tx.execute(
@@ -238,15 +242,15 @@ impl Index {
         let limit = crate::policy::result_limit(limit as u64) as usize;
         let mut stmt=self.conn.prepare(
             "SELECT p.url,p.title,CASE WHEN COALESCE(m.snippet_allowed,1)=1 THEN snippet(search,1,char(1),char(2),' … ',29) ELSE '' END,
-             -bm25(search,5.0,1.0,1.5),p.authority,COALESCE(m.indexed_at,0),COALESCE(m.filetype,'html')
-             FROM search JOIN pages p ON search.rowid=p.id LEFT JOIN page_meta m ON m.page_id=p.id
+             -bm25(search,5.0,1.0,1.5),p.authority,COALESCE(m.indexed_at,0),COALESCE(m.filetype,'html'),p.host,f.bits,f.words
+             FROM search JOIN pages p ON search.rowid=p.id LEFT JOIN page_meta m ON m.page_id=p.id LEFT JOIN fingerprints f ON f.page_id=p.id
              WHERE search MATCH ?1 AND (?2 IS NULL OR p.host=?2 OR p.host LIKE '%.'||?2)
              AND (?3 IS NULL OR COALESCE(m.filetype,'html')=?3)
              AND (?4 IS NULL OR m.indexed_at>=unixepoch(?4))
              AND (?5 IS NULL OR m.indexed_at<unixepoch(?5))
              AND (?6 IS NULL OR m.indexed_at>=unixepoch()-?6)
              AND (?7=0 OR m.article=1)
-             ORDER BY bm25(search,5.0,1.0,1.5),p.url LIMIT ?8")?;
+             ORDER BY CASE WHEN ?9=1 THEN COALESCE(m.indexed_at,0) ELSE 0 END DESC,bm25(search,5.0,1.0,1.5),p.url LIMIT ?8")?;
         let rows = stmt.query_map(
             params![
                 q.expression,
@@ -256,7 +260,8 @@ impl Index {
                 q.before,
                 q.past_seconds,
                 articles,
-                crate::policy::candidate_window(limit as u64) as i64
+                crate::policy::candidate_window(limit as u64) as i64,
+                q.recent
             ],
             |r| {
                 let lexical: f64 = r.get(3)?;
@@ -264,22 +269,35 @@ impl Index {
                 let marked: String = r.get(2)?;
                 let parts = snippet_parts(&marked);
                 let snippet = parts.iter().map(|p| p.text.as_str()).collect::<String>();
-                Ok(Hit {
-                    url: r.get(0)?,
-                    title: r.get(1)?,
-                    snippet,
-                    snippet_parts: parts,
-                    score: lexical * (1.0 + 0.15 * (authority * count).ln_1p()),
-                    authority,
-                    indexed_at: r.get(5)?,
-                    filetype: r.get(6)?,
+                let bits: Option<i64> = r.get(8)?;
+                let words: Option<usize> = r.get(9)?;
+                Ok(crate::ranking::Candidate {
+                    host: r.get(7)?,
+                    fingerprint: bits.zip(words).map(|(b, w)| crate::ranking::Fingerprint {
+                        bits: b as u64,
+                        words: w,
+                    }),
+                    hit: Hit {
+                        url: r.get(0)?,
+                        title: r.get(1)?,
+                        snippet,
+                        snippet_parts: parts,
+                        score: lexical * (1.0 + 0.15 * (authority * count).ln_1p()),
+                        authority,
+                        indexed_at: r.get(5)?,
+                        filetype: r.get(6)?,
+                    },
                 })
             },
         )?;
-        let mut hits = rows.collect::<rusqlite::Result<Vec<_>>>()?;
-        hits.sort_by(|a, b| b.score.total_cmp(&a.score).then_with(|| a.url.cmp(&b.url)));
-        hits.truncate(limit);
-        Ok(hits)
+        let hits = rows.collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(crate::ranking::rerank(
+            hits,
+            limit,
+            q.show_duplicates,
+            q.site.is_none() && !q.recent,
+            q.recent,
+        ))
     }
 }
 

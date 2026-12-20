@@ -6,7 +6,9 @@ use crate::{
 use anyhow::{bail, Context, Result};
 use reqwest::{
     blocking::{Client, Response},
-    header::{CONTENT_TYPE, ETAG, IF_MODIFIED_SINCE, IF_NONE_MATCH, LAST_MODIFIED},
+    header::{
+        CONTENT_TYPE, ETAG, IF_MODIFIED_SINCE, IF_NONE_MATCH, LAST_MODIFIED, LOCATION, RETRY_AFTER,
+    },
     redirect::Policy,
     StatusCode,
 };
@@ -17,7 +19,7 @@ use std::{
     io::Read,
     net::{IpAddr, Ipv4Addr, ToSocketAddrs},
     thread,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
 use url::{Host, Url};
 
@@ -43,7 +45,7 @@ impl Default for CrawlConfig {
         }
     }
 }
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize)]
 pub struct CrawlStats {
     pub attempted: usize,
     pub indexed: usize,
@@ -51,6 +53,9 @@ pub struct CrawlStats {
     pub not_modified: usize,
     pub blocked: usize,
     pub failed: usize,
+    pub sitemap_requests: usize,
+    pub redirected: usize,
+    pub backoff_seconds: Option<u64>,
 }
 
 pub fn normalize(mut url: Url) -> Option<Url> {
@@ -336,6 +341,32 @@ fn enqueue_links(
     }
 }
 
+fn polite_wait(last: &mut Instant, delay: Duration) {
+    let wait = delay.saturating_sub(last.elapsed());
+    if !wait.is_zero() {
+        thread::sleep(wait);
+    }
+    *last = Instant::now();
+}
+fn retry_after(response: &Response) -> u64 {
+    response
+        .headers()
+        .get(RETRY_AFTER)
+        .and_then(|h| h.to_str().ok())
+        .and_then(|value| {
+            value.parse::<u64>().ok().or_else(|| {
+                httpdate::parse_http_date(value).ok().map(|d| {
+                    d.duration_since(SystemTime::now())
+                        .unwrap_or_default()
+                        .as_secs()
+                        .saturating_add(1)
+                })
+            })
+        })
+        .unwrap_or(900)
+        .max(1)
+}
+
 pub fn crawl(index: &mut Index, seed: &str, config: CrawlConfig) -> Result<CrawlStats> {
     if !(1..=10_000).contains(&config.max_pages) {
         bail!("max-pages must be 1..=10000");
@@ -351,6 +382,16 @@ pub fn crawl(index: &mut Index, seed: &str, config: CrawlConfig) -> Result<Crawl
         .get(robots_url)
         .send()
         .context("robots.txt fetch failed; crawl stopped")?;
+    if matches!(
+        response.status(),
+        StatusCode::TOO_MANY_REQUESTS | StatusCode::SERVICE_UNAVAILABLE
+    ) {
+        return Ok(CrawlStats {
+            failed: 1,
+            backoff_seconds: Some(retry_after(&response)),
+            ..Default::default()
+        });
+    }
     let robots = match response.status() {
         StatusCode::OK => read_bounded(response, MAX_ROBOTS)?,
         StatusCode::NOT_FOUND | StatusCode::GONE => String::new(),
@@ -361,6 +402,55 @@ pub fn crawl(index: &mut Index, seed: &str, config: CrawlConfig) -> Result<Crawl
     let mut discovered = HashSet::from([seed.to_string()]);
     let frontier_cap = crate::policy::frontier_capacity(config.max_pages as u64) as usize;
     let mut stats = CrawlStats::default();
+    // Respect declared, same-origin sitemaps; bound nested sitemap discovery.
+    let mut maps: VecDeque<_> = crate::sitemap::declared(&robots, &seed)
+        .into_iter()
+        .collect();
+    let mut visited_maps = HashSet::new();
+    while let Some(map) = maps.pop_front() {
+        if stats.sitemap_requests >= crate::sitemap::MAX_SITEMAPS {
+            break;
+        }
+        if map.origin() != origin
+            || !visited_maps.insert(map.to_string())
+            || !robot_allowed(&robots, &map)
+        {
+            continue;
+        }
+        polite_wait(&mut last_request, config.delay);
+        stats.sitemap_requests += 1;
+        let response = match client.get(map).send() {
+            Ok(r) => r,
+            Err(_) => continue,
+        };
+        if matches!(
+            response.status(),
+            StatusCode::TOO_MANY_REQUESTS | StatusCode::SERVICE_UNAVAILABLE
+        ) {
+            stats.backoff_seconds = Some(retry_after(&response));
+            return Ok(stats);
+        }
+        if !response.status().is_success() {
+            continue;
+        }
+        let xml = match read_bounded(response, MAX_RESPONSE) {
+            Ok(s) => s,
+            Err(_) => continue,
+        };
+        match crate::sitemap::parse(&xml, &seed) {
+            Ok(crate::sitemap::Sitemap::Pages(urls)) => {
+                enqueue_links(urls, &origin, 0, frontier_cap, &mut queue, &mut discovered)
+            }
+            Ok(crate::sitemap::Sitemap::Index(urls)) => {
+                for u in urls.into_iter().take(crate::sitemap::MAX_SITEMAPS) {
+                    if let Ok(u) = Url::parse(&u) {
+                        maps.push_back(u);
+                    }
+                }
+            }
+            Err(_) => {}
+        }
+    }
     while let Some((url, depth)) = queue.pop_front() {
         if stats.attempted >= config.max_pages {
             break;
@@ -370,11 +460,7 @@ pub fn crawl(index: &mut Index, seed: &str, config: CrawlConfig) -> Result<Crawl
             stats.blocked += 1;
             continue;
         }
-        let wait = config.delay.saturating_sub(last_request.elapsed());
-        if !wait.is_zero() {
-            thread::sleep(wait);
-        }
-        last_request = Instant::now();
+        polite_wait(&mut last_request, config.delay);
         stats.attempted += 1;
         let (etag, last_modified) = index.validators(url.as_str())?;
         let mut request = client.get(url.clone());
@@ -431,8 +517,34 @@ pub fn crawl(index: &mut Index, seed: &str, config: CrawlConfig) -> Result<Crawl
             StatusCode::TOO_MANY_REQUESTS | StatusCode::SERVICE_UNAVAILABLE
         ) {
             eprintln!("origin requested backoff; stopping crawl");
+            stats.backoff_seconds = Some(retry_after(&response));
             stats.failed += 1;
             break;
+        }
+        if matches!(response.status().as_u16(), 301 | 302 | 303 | 307 | 308) {
+            let target = response
+                .headers()
+                .get(LOCATION)
+                .and_then(|v| v.to_str().ok())
+                .and_then(|v| url.join(v).ok())
+                .and_then(normalize);
+            if matches!(response.status().as_u16(), 301 | 308) {
+                index.remove(url.as_str())?;
+            }
+            if let Some(target) = target.filter(|u| u.origin() == origin) {
+                enqueue_links(
+                    [target.to_string()],
+                    &origin,
+                    depth,
+                    frontier_cap,
+                    &mut queue,
+                    &mut discovered,
+                );
+                stats.redirected += 1;
+            } else {
+                stats.failed += 1;
+            }
+            continue;
         }
         if matches!(response.status(), StatusCode::NOT_FOUND | StatusCode::GONE) {
             index.remove(url.as_str())?;

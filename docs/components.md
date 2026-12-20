@@ -4,24 +4,24 @@ All component branches are workstreams derived from the integrated `akshaya-sear
 
 | Branch | Scope | Current baseline |
 | --- | --- | --- |
-| [akshaya-search-crawler](https://github.com/muterornament/Ak-aya/tree/akshaya-search-crawler) | Crawling, frontier, robots, conditional HTTP, discovery | Working crawler and recrawl validators |
-| [akshaya-search-indexer](https://github.com/muterornament/Ak-aya/tree/akshaya-search-indexer) | Storage, indexing, metadata, content formats and previews | FTS5 HTML/text + media metadata |
-| [akshaya-search-ranking](https://github.com/muterornament/Ak-aya/tree/akshaya-search-ranking) | BM25, PageRank, quality evaluation and ranking signals | Working BM25 and PageRank |
-| [akshaya-search-query](https://github.com/muterornament/Ak-aya/tree/akshaya-search-query) | Operators, search suggestions, spell correction, filters | Working operators, corpus suggestions, conservative correction |
-| [akshaya-search-language](https://github.com/muterornament/Ak-aya/tree/akshaya-search-language) | Language detection, normalization, transliteration, translation, synonyms | Unicode query/index foundation; advanced processing planned |
+| [akshaya-search-crawler](https://github.com/muterornament/Ak-aya/tree/akshaya-search-crawler) | Crawling, frontier, robots, conditional HTTP, discovery | Persistent scheduler, bounded sitemaps, same-origin redirects and retries |
+| [akshaya-search-indexer](https://github.com/muterornament/Ak-aya/tree/akshaya-search-indexer) | Storage, indexing, metadata, content formats and previews | FTS5 HTML/text, media, listing index and integrity maintenance |
+| [akshaya-search-ranking](https://github.com/muterornament/Ak-aya/tree/akshaya-search-ranking) | BM25, PageRank, quality evaluation and ranking signals | BM25, PageRank, SimHash, diversity and nDCG/MRR/recall evaluation |
+| [akshaya-search-query](https://github.com/muterornament/Ak-aya/tree/akshaya-search-query) | Operators, search suggestions, spell correction, filters | Operators, multiword correction, opt-in synonym expansion |
+| [akshaya-search-language](https://github.com/muterornament/Ak-aya/tree/akshaya-search-language) | Language detection, normalization, transliteration, translation, synonyms | Unicode foundation, opt-in English synonym set; advanced processing planned |
 | [akshaya-search-serp](https://github.com/muterornament/Ak-aya/tree/akshaya-search-serp) | Rich results, snippets, sitelinks, related search, featured answers, knowledge graph | Highlighting, indexed sitelinks, related terms, labeled source excerpts |
 | [akshaya-search-images](https://github.com/muterornament/Ak-aya/tree/akshaya-search-images) | Image indexing, dimensions, visual filters, reverse search | Image URL/alt metadata search, no external preview fetch |
 | [akshaya-search-videos](https://github.com/muterornament/Ak-aya/tree/akshaya-search-videos) | Video search, duration, previews, transcripts | Embedded video URL/label metadata search |
 | [akshaya-search-news](https://github.com/muterornament/Ak-aya/tree/akshaya-search-news) | News, freshness, source verification, topic clusters | Article metadata tab (not verified news) |
-| [akshaya-search-local](https://github.com/muterornament/Ak-aya/tree/akshaya-search-local) | Maps, business discovery, directions and geographic search | Planned location/provider integration |
-| [akshaya-search-shopping](https://github.com/muterornament/Ak-aya/tree/akshaya-search-shopping) | Product feeds, price comparison, availability and reviews | Planned commerce data ingestion |
+| [akshaya-search-local](https://github.com/muterornament/Ak-aya/tree/akshaya-search-local) | Maps, business discovery, directions and geographic search | Imported place index and distance search API; maps/providers planned |
+| [akshaya-search-shopping](https://github.com/muterornament/Ak-aya/tree/akshaya-search-shopping) | Product feeds, price comparison, availability and reviews | Imported product index and currency-scoped price sorting; live feeds planned |
 | [akshaya-search-instant](https://github.com/muterornament/Ak-aya/tree/akshaya-search-instant) | Calculator, converter, weather, trackers, dictionary, timers | Offline math/unit conversions + timer, stopwatch, color picker UI |
 | [akshaya-search-privacy](https://github.com/muterornament/Ak-aya/tree/akshaya-search-privacy) | Privacy, settings, accessibility, history, collections and page previews | Local opt-in history/saving, dark theme, previews respecting directives |
 | [akshaya-search-safety](https://github.com/muterornament/Ak-aya/tree/akshaya-search-safety) | SafeSearch, malicious URL and spam mitigation, auditability | Fetch safeguards and no automatic external media requests; classification planned |
 | [akshaya-search-ai](https://github.com/muterornament/Ak-aya/tree/akshaya-search-ai) | Semantic retrieval, QA, AI overview and citations | Labeled extractive previews; AI models and grounded generation planned |
 | [akshaya-search-rattle](https://github.com/muterornament/Ak-aya/tree/akshaya-search-rattle) | Rattle and AnTT policies, portable body projection, optional proof build | Runtime policy source integrated and tested; proof build unvalidated |
 
-The Rattle branch begins with the policy integration commit. Previously created component branches retain their own baseline and can sync from the integration branch as needed.
+The v0.3.0 integrated snapshot is shared by the crawler, indexer, ranking, query, language, local, shopping and Rattle workstreams. Other workstreams can sync the shared base as needed.
 
 ## Ownership and merge policy
 

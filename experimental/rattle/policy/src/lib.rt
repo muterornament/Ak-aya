@@ -42,3 +42,34 @@ pub fn frontier_capacity(max_pages: u64) -> u64
         max_pages * 4
     }
 }
+
+// Bounded exponential retry policy, with a saturated exponent.
+#[total]
+pub fn crawl_retry_seconds(failures: u64) -> u64
+    ensures { 60 ≤ result }
+    ensures { result ≤ 61440 }
+{
+    if failures == 0 {
+        60
+    } else if failures == 1 {
+        120
+    } else if failures == 2 {
+        240
+    } else if failures == 3 {
+        480
+    } else if failures == 4 {
+        960
+    } else if failures == 5 {
+        1920
+    } else if failures == 6 {
+        3840
+    } else if failures == 7 {
+        7680
+    } else if failures == 8 {
+        15360
+    } else if failures == 9 {
+        30720
+    } else {
+        61440
+    }
+}

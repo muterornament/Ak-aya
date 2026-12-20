@@ -6,13 +6,14 @@ Akṣaya uses Anthropic's [Rattle](https://github.com/anthropics/rattle), a Rust
 
 ## Actual integration
 
-The search engine imports three policies from [policy/src/lib.rt](policy/src/lib.rt):
+The search engine imports four policies from [policy/src/lib.rt](policy/src/lib.rt):
 
 | Rattle function | Used in the engine | Intended postcondition |
 | --- | --- | --- |
 | `result_limit` | Web/API results, index and media result limits | Clamp any unsigned request to 1..50 |
 | `candidate_window` | BM25 candidate retrieval before reranking | Exactly five times the clamped result limit, never more than 250 |
 | `frontier_capacity` | Crawler's discovery frontier | Four URLs per requested page up to 20,000, without multiplication overflow |
+| `crawl_retry_seconds` | Persistent scheduler retry delay | Saturating exponential delay in 60..61,440 seconds |
 
 AnTT's [specification](policy/specs/Lib.antt) defines the result clamp mathematically. The [proof entry point](policy/proofs/Lib.antt) invokes the upstream default proof tactic; all unsolved obligations must fail the Rattle proof build. There are no assumed axioms or intentionally disabled proof checks in our Bazel rules.
 
@@ -31,7 +32,7 @@ policy/src/lib.rt + specs/Lib.antt + proofs/Lib.antt
 
 Normal users continue to build and run Akṣaya through Cargo on Linux, Windows and macOS. [build.rs](../../build.rs) mechanically removes only one-line `ensures` postconditions and the `#[total]` marker from the deliberately small Rust-compatible source. It rejects `requires` and unsupported signature forms, then rustc type-checks and compiles those same function bodies. No separate handwritten implementation, build-time network request, Rattle compiler, subprocess or proof runtime is required for these policies. This projection is **not** a Rattle compiler and does **not** establish that the contracts are true.
 
-The Rust test suite checks all three policy functions against mathematical reference calculations across 100,001 consecutive input values and the two largest u64 values, plus the existing end-to-end crawler, query and catalog tests.
+The Rust test suite checks the original three policy functions against mathematical reference calculations across 100,001 consecutive input values and the two largest u64 values, plus bounded retry policy test cases and end-to-end crawler, query and catalog tests.
 
 ```sh
 cargo test --locked

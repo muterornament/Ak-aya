@@ -7,6 +7,9 @@ pub struct Query {
     pub after: Option<String>,
     pub before: Option<String>,
     pub past_seconds: Option<i64>,
+    pub recent: bool,
+    pub show_duplicates: bool,
+    pub expand: bool,
 }
 
 fn quoted(s: &str) -> Option<String> {
@@ -47,6 +50,7 @@ pub fn parse(input: &str) -> Query {
             break;
         };
         let excluded = first == '-';
+        let required = first == '+';
         if excluded || first == '+' {
             chars.next();
         }
@@ -101,6 +105,18 @@ pub fn parse(input: &str) -> Query {
                         }
                         continue;
                     }
+                    "sort" => {
+                        q.recent = value == "recent";
+                        continue;
+                    }
+                    "duplicates" => {
+                        q.show_duplicates = value == "show";
+                        continue;
+                    }
+                    "expand" => {
+                        q.expand = value == "on";
+                        continue;
+                    }
                     "past" => {
                         q.past_seconds = match value {
                             "hour" => Some(3600),
@@ -120,18 +136,52 @@ pub fn parse(input: &str) -> Query {
             if excluded {
                 negatives.push(term);
             } else {
-                positives.push(term);
+                positives.push((
+                    term,
+                    if !phrase && !required {
+                        Some(part.to_ascii_lowercase())
+                    } else {
+                        None
+                    },
+                ));
             }
         }
     }
     if !positives.is_empty() {
-        q.expression = positives.join(" AND ");
+        let clauses: Vec<_> = positives
+            .into_iter()
+            .map(|(term, word)| {
+                if q.expand {
+                    if let Some(synonym) = word.as_deref().and_then(synonym) {
+                        return format!("({term} OR \"{synonym}\")");
+                    }
+                }
+                term
+            })
+            .collect();
+        q.expression = clauses.join(" AND ");
         for term in negatives {
             q.expression.push_str(" NOT ");
             q.expression.push_str(&term);
         }
     }
     q
+}
+
+fn synonym(word: &str) -> Option<&'static str> {
+    Some(match word {
+        "laptop" => "notebook",
+        "notebook" => "laptop",
+        "cheap" => "affordable",
+        "affordable" => "cheap",
+        "car" => "automobile",
+        "automobile" => "car",
+        "movie" => "film",
+        "film" => "movie",
+        "phone" => "smartphone",
+        "smartphone" => "phone",
+        _ => return None,
+    })
 }
 
 /// Unicode scalar Levenshtein distance, O(min(m,n)) working memory.

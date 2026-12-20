@@ -7,7 +7,7 @@ use anyhow::{bail, Context, Result};
 use std::{path::PathBuf, time::Duration};
 
 fn usage() {
-    println!("Akṣaya Search\n\nUsage:\n  akshaya-search [--db PATH] crawl URL [--max-pages N] [--delay-ms N] [--allow-private]\n  akshaya-search [--db PATH] search QUERY\n  akshaya-search [--db PATH] serve [127.0.0.1:8080]\n  akshaya-search [--db PATH] stats\n  akshaya-search [--db PATH] rebuild\n\nDefault database: data/search.sqlite\n--allow-private is for trusted local/operator-controlled seeds only.");
+    println!("Akṣaya Search\n\nUsage:\n  akshaya-search [--db PATH] crawl URL [--max-pages N] [--delay-ms N] [--allow-private]\n  akshaya-search [--db PATH] schedule URL [PAGES] [DELAY_MS] [INTERVAL_SEC]\n  akshaya-search [--db PATH] jobs\n  akshaya-search [--db PATH] run-due [MAX_JOBS] [--allow-private]\n  akshaya-search [--db PATH] unschedule ID\n  akshaya-search [--db PATH] search QUERY\n  akshaya-search [--db PATH] serve [127.0.0.1:8080]\n  akshaya-search [--db PATH] stats\n  akshaya-search [--db PATH] evaluate JUDGMENTS.jsonl [K]\n  akshaya-search [--db PATH] backfill-fingerprints [BATCHES]\n  akshaya-search [--db PATH] import-listings FEED.jsonl\n  akshaya-search [--db PATH] local LAT LON RADIUS_KM QUERY\n  akshaya-search [--db PATH] shopping CURRENCY QUERY\n  akshaya-search [--db PATH] check-index\n  akshaya-search [--db PATH] optimize-index\n  akshaya-search [--db PATH] rebuild\n\nDefault database: data/search.sqlite\n--allow-private is for trusted local/operator-controlled seeds only.");
 }
 fn run() -> Result<()> {
     let mut args = std::env::args().skip(1).peekable();
@@ -47,6 +47,39 @@ fn run() -> Result<()> {
             }
             println!("{:?}", crawl(&mut index, &seed, config)?);
         }
+        "schedule" => {
+            let seed = args.next().context("schedule requires a seed URL")?;
+            let max_pages = args.next().map(|s| s.parse()).transpose()?.unwrap_or(100);
+            let delay = args.next().map(|s| s.parse()).transpose()?.unwrap_or(1000);
+            let interval = args.next().map(|s| s.parse()).transpose()?.unwrap_or(86400);
+            if args.next().is_some() {
+                bail!("unexpected schedule argument");
+            }
+            index.schedule(&seed, max_pages, delay, interval)?;
+            println!("Scheduled {seed}");
+        }
+        "jobs" => println!("{}", serde_json::to_string_pretty(&index.jobs(1000)?)?),
+        "unschedule" => {
+            let id = args.next().context("missing job id")?.parse()?;
+            if !index.unschedule(id)? {
+                bail!("job missing or leased");
+            }
+        }
+        "run-due" => {
+            let mut limit = 5;
+            let mut private = false;
+            for value in args {
+                if value == "--allow-private" {
+                    private = true;
+                } else {
+                    limit = value.parse()?;
+                }
+            }
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&index.run_due(limit, private)?)?
+            );
+        }
         "search" => {
             let query = args.collect::<Vec<_>>().join(" ");
             if query.is_empty() {
@@ -66,6 +99,61 @@ fn run() -> Result<()> {
         }
         "stats" => {
             println!("Indexed pages: {}", index.count()?);
+        }
+        "evaluate" => {
+            let path = PathBuf::from(args.next().context("missing judgments file")?);
+            let k = args.next().map(|s| s.parse()).transpose()?.unwrap_or(10);
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&akshaya_search::ranking::evaluate(
+                    &index, &path, k
+                )?)?
+            );
+        }
+        "backfill-fingerprints" => {
+            let batches: usize = args.next().map(|s| s.parse()).transpose()?.unwrap_or(4);
+            if !(1..=200).contains(&batches) {
+                bail!("batches must be 1..=200");
+            }
+            let mut total = 0;
+            for _ in 0..batches {
+                let n = index.backfill_fingerprints(128)?;
+                total += n;
+                if n < 128 {
+                    break;
+                }
+            }
+            println!("Backfilled {total} document fingerprints");
+        }
+        "import-listings" => {
+            let feed = args.next().context("missing feed file")?;
+            println!("Processed {} listing records", index.import_listings(feed)?);
+        }
+        "local" => {
+            let lat = args.next().context("missing latitude")?.parse()?;
+            let lon = args.next().context("missing longitude")?.parse()?;
+            let radius = args.next().context("missing radius (km)")?.parse()?;
+            let query = args.collect::<Vec<_>>().join(" ");
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&index.local_search(&query, lat, lon, radius, 20)?)?
+            );
+        }
+        "shopping" => {
+            let currency = args.next().context("missing currency")?;
+            let query = args.collect::<Vec<_>>().join(" ");
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&index.shopping_search(&query, &currency, true, 20)?)?
+            );
+        }
+        "check-index" => {
+            index.check_index()?;
+            println!("Index integrity checks passed.");
+        }
+        "optimize-index" => {
+            index.optimize_index()?;
+            println!("FTS indexes optimized.");
         }
         "rebuild" => {
             index.rebuild_signals()?;

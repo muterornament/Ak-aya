@@ -310,6 +310,23 @@ fn handle(index: &Index, target: &str, method: &Method) -> Result<(u16, &'static
         "/health"=>Ok((200,JSON,json!({"status":"ok","indexed_pages":index.count()?}).to_string())),
         "/api/v1/suggest"=>Ok((200,JSON,json!({"suggestions":index.suggest(&q,10)?}).to_string())),
         "/api/v1/instant"=>Ok((200,JSON,json!({"answer":instant::answer(&q)}).to_string())),
+        "/api/v1/local"=>{
+            let (Ok(lat),Ok(lon),Ok(radius))=(param("lat").parse(),param("lon").parse(),param("radius_km").parse()) else {
+                return Ok((400,JSON,json!({"error":"lat, lon and radius_km required"}).to_string()));
+            };
+            if !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lon) ||
+                !(0.01..=500.0).contains(&radius) || crate::query::parse(&q).expression.is_empty() {
+                return Ok((400,JSON,json!({"error":"invalid local query"}).to_string()));
+            }
+            Ok((200,JSON,json!({"results":index.local_search(&q,lat,lon,radius,limit)?,"source":"imported listings"}).to_string()))
+        },
+        "/api/v1/shopping"=>{
+            let currency=param("currency");
+            if currency.len()!=3 || !currency.bytes().all(|c|c.is_ascii_uppercase()) || crate::query::parse(&q).expression.is_empty() {
+                return Ok((400,JSON,json!({"error":"search term and uppercase currency code required"}).to_string()));
+            }
+            Ok((200,JSON,json!({"results":index.shopping_search(&q,&currency,param("sort")=="price",limit)?,"source":"imported listings; not live quotes"}).to_string()))
+        },
         "/api/v1/search"=>{
             let results=match tab{"images"=>json!(index.media_search(&processed,"image",limit)?),"videos"=>json!(index.media_search(&processed,"video",limit)?),_=>json!(index.search_tab(&processed,limit,tab=="articles")?)};
             Ok((200,JSON,json!({"query":q,"tab":tab,"results":results,"correction":index.correction(&q)?,"indexed_pages":index.count()?}).to_string()))

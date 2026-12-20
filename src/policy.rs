@@ -17,6 +17,12 @@ mod tests {
     }
 
     #[test]
+    fn crawl_retry_bound() {
+        for n in (0..=100).chain([u64::MAX]) {
+            assert_eq!(crawl_retry_seconds(n), 60u64 << n.min(10));
+        }
+    }
+    #[test]
     fn policy_frontier_bounds_without_overflow() {
         for n in (0..=100_000).chain([u64::MAX - 1, u64::MAX]) {
             let expected = (u128::from(n) * 4).min(20_000) as u64;

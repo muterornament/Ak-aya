@@ -40,14 +40,22 @@ The server delivers same-origin HTML, stylesheet and JavaScript, with a restrict
 
 ## Rattle policy workstream
 
-Three resource policies are authored in `experimental/rattle/policy/src/lib.rt`: result limits, candidate-window size and frontier capacity. Cargo generates the ordinary Rust-compatible bodies without proof clauses and compiles them with rustc; the optional proof checker is a separate experiment using a pinned upstream Rattle toolchain. See [Rattle integration and trust boundaries](../experimental/rattle/README.md). The portable runtime is tested, not formally verified.
+Four resource policies are authored in `experimental/rattle/policy/src/lib.rt`: result limits, candidate-window size, frontier capacity and retry delay. Cargo generates the ordinary Rust-compatible bodies without proof clauses and compiles them with rustc; the optional proof checker is a separate experiment using a pinned upstream Rattle toolchain. See [Rattle integration and trust boundaries](../experimental/rattle/README.md). The portable runtime is tested, not formally verified.
 
 ## Current limitations
 
-- Sequential and single-origin per crawl; no recursive redirects, sitemap parser, JavaScript rendering, authentication or recrawl automation.
+- Sequential and single-origin per crawl; bounded same-origin page redirects and sitemap discovery; no JavaScript rendering or authentication. Persistent scheduled jobs require a periodic operator invocation..
 - HTML and plain text only; UTF-8 lossy decoding, no charset detection. Canonical tags and PDF/office extraction remain unimplemented. Conditional requests use ETag and Last-Modified when provided.
 - Robots rules are fetched for each crawl and stop on unexpected status or redirects. Discovered URLs blocked by robots are removed from this local index; undiscovered stale entries may remain until a later crawl or maintenance. Site owners should be given a deletion workflow before public service deployment.
 - Exact extracted-text hashing, not near-duplicate clustering. Incoming links to deduplicated pages are not remapped.
 - Link analysis is vulnerable to link spam without quality controls. Crawl breadth and tokenization can bias relevance. No server/user profiling, generated AI summaries, paid results or proprietary models. Local browser history/saving is opt-in.
 - The API is intended for local development, not hostile public deployment. Add TLS, authentication if appropriate, rate limiting, connection limits, resource isolation, moderation and data governance before deploying publicly.
 - The engine is not yet globally distributed and does not promise Google-equivalent ranking, scale, quality or hardware savings. Benchmark real corpora before claiming performance.
+
+## v0.3.0 extensions
+
+- Durable SQLite crawl jobs with per-origin scheduling, leases, bounded retry delays and HTTP Retry-After handling. XML parsing is restricted to 1 MiB, no DTD, at most 25,000 nodes, 5,000 locations and four same-origin sitemap requests per crawl.
+- Conservative near-duplicate suppression uses 64-bit SimHash on up to 4,096 words, distinct three-word shingles, a Hamming threshold of four and length similarity of at least 85%. The fingerprint is persisted, and grouping is bounded to reranking candidates from the same host. See [Manku et al., Detecting Near-Duplicates for Web Crawling (2007)](https://research.google/pubs/detecting-near-duplicates-for-web-crawling/). This is an independent implementation, not Google's production code or weights.
+- Bounded host diversification, explicit indexed-time sort, opt-in small English synonym dictionary, and multiword spelling suggestions. Offline relevance evaluation reports nDCG, reciprocal-rank and recall over graded judgments.
+- Separate structured FTS5 listing index for operator-supplied places/products; transactional bounded ingestion (4 MiB, 10,000 rows per feed, 50,000 total records). Local search uses great-circle distance on a capped lexical/latitude candidate pool; shopping compares integer prices only within one currency. Both return source and observation time.
+- Index maintenance uses SQLite quick_check, FTS5 external-content integrity checks and segment optimization.

@@ -129,6 +129,32 @@ impl Index {
     }
     /// A conservative corpus-based typo suggestion, never silently rewrites a query.
     pub fn correction(&self, input: &str) -> Result<Option<String>> {
+        if input.len() > 256 {
+            return Ok(None);
+        }
+        let words: Vec<_> = input.split_whitespace().collect();
+        if words.is_empty()
+            || words.len() > 6
+            || words.iter().any(|w| !w.chars().all(char::is_alphanumeric))
+        {
+            return Ok(None);
+        }
+        let mut result = Vec::new();
+        let mut changes = 0;
+        for w in words {
+            if changes < 2 {
+                if let Some(fixed) = self.word_correction(w)? {
+                    changes += 1;
+                    result.push(fixed);
+                    continue;
+                }
+            }
+            result.push(w.to_owned());
+        }
+        Ok((changes > 0).then(|| result.join(" ")))
+    }
+
+    fn word_correction(&self, input: &str) -> Result<Option<String>> {
         let word = input.trim().to_lowercase();
         let length = word.chars().count();
         if !(4..=32).contains(&length) || !word.chars().all(char::is_alphanumeric) {
