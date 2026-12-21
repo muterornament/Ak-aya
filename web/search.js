@@ -8,18 +8,18 @@ if(field&&options){
     if(controller)controller.abort();
     options.replaceChildren();
     const value=field.value;
-    const match=value.match(/(?:^|\s)([\p{L}\p{N}]{2,64})$/u);
+    const match=value.match(/^(?:[\p{L}\p{N}]{1,64}\s+){0,5}[\p{L}\p{N}]{2,64}$/u);
     if(!match)return;
     pending=setTimeout(async()=>{
       controller=new AbortController();
       try{
-        const response=await fetch("/api/v1/suggest?q="+encodeURIComponent(match[1]),{signal:controller.signal});
+        const response=await fetch("/api/v1/suggest?q="+encodeURIComponent(value),{signal:controller.signal});
         if(!response.ok)return;
         const data=await response.json();
         if(field.value!==value)return;
         for(const term of data.suggestions){
           const opt=document.createElement("option");
-          opt.value=value.slice(0,value.length-match[1].length)+term;
+          opt.value=term;
           options.append(opt);
         }
       }catch(_){}

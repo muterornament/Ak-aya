@@ -192,3 +192,10 @@ Tests include actual loopback HTTP crawling through robots.txt, conditional recr
 ## License
 
 MIT. See [LICENSE](LICENSE). Dependencies retain their own licenses. Akṣaya is an independent project, not affiliated with Google.
+
+## v0.6.1 — contextual query completion
+
+- The suggestion endpoint returns complete queries for up to six plain words; the final word is completed from the indexed vocabulary and each multiword suggestion must have a matching indexed document. Single-word suggestions retain corpus frequency order. No query history is stored.
+- A trailing wildcard such as `rust*`, `intitle:compil*`, or `-java*` matches a token prefix. Prefixes must contain 3–64 alphanumeric characters; at most three prefixes per query. Invalid prefix syntax returns no results.
+- Date filters validate real Gregorian calendar dates (including leap years); an invalid or contradictory date range returns no results rather than silently broadening the search.
+- Contextual completion examines at most 32 candidates from a bounded 512-term vocabulary range. This is lexical co-occurrence, not a language model or personalized predictions.

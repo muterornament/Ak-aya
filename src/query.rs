@@ -42,14 +42,28 @@ fn quoted(s: &str) -> Option<String> {
 }
 fn date(s: &str) -> bool {
     let b = s.as_bytes();
-    b.len() == 10
-        && b[4] == b'-'
-        && b[7] == b'-'
-        && b.iter()
+    if b.len() != 10
+        || b[4] != b'-'
+        || b[7] != b'-'
+        || !b
+            .iter()
             .enumerate()
             .all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit())
-        && (1..=12).contains(&s[5..7].parse::<u8>().unwrap_or(0))
-        && (1..=31).contains(&s[8..10].parse::<u8>().unwrap_or(0))
+    {
+        return false;
+    }
+    let year = s[..4].parse::<u16>().unwrap_or(0);
+    let month = s[5..7].parse::<u8>().unwrap_or(0);
+    let day = s[8..].parse::<u8>().unwrap_or(0);
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let days = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => 0,
+    };
+    year > 0 && day > 0 && day <= days
 }
 pub fn parse(input: &str) -> Query {
     let mut q = Query::default();
@@ -63,6 +77,8 @@ pub fn parse(input: &str) -> Query {
         .unwrap_or(input);
     let mut chars = input.chars().peekable();
     let (mut positives, mut negatives) = (Vec::new(), Vec::new());
+    let mut prefixes = 0;
+    let mut invalid = false;
     for _ in 0..24 {
         while chars.peek().is_some_and(|c| c.is_whitespace()) {
             chars.next();
@@ -128,12 +144,16 @@ pub fn parse(input: &str) -> Query {
                     "after" => {
                         if date(value) {
                             q.after = Some(value.into());
+                        } else {
+                            invalid = true;
                         }
                         continue;
                     }
                     "before" => {
                         if date(value) {
                             q.before = Some(value.into());
+                        } else {
+                            invalid = true;
                         }
                         continue;
                     }
@@ -178,7 +198,31 @@ pub fn parse(input: &str) -> Query {
             }
         }
         q.had_text = true;
-        if let Some(mut term) = quoted(&part.chars().take(128).collect::<String>()) {
+        let prefix = if !phrase {
+            part.strip_suffix('*')
+        } else {
+            None
+        };
+        if let Some(prefix) = prefix {
+            prefixes += 1;
+            if prefixes > 3
+                || !(3..=64).contains(&prefix.chars().count())
+                || !prefix.chars().all(char::is_alphanumeric)
+            {
+                invalid = true;
+                continue;
+            }
+        }
+        if let Some(mut term) = quoted(
+            &prefix
+                .unwrap_or(&part)
+                .chars()
+                .take(128)
+                .collect::<String>(),
+        ) {
+            if prefix.is_some() {
+                term.push('*');
+            }
             if title {
                 term = format!("title : {term}");
             }
@@ -187,7 +231,7 @@ pub fn parse(input: &str) -> Query {
             } else {
                 positives.push((
                     term,
-                    if !phrase && !required && !title {
+                    if !phrase && !required && !title && prefix.is_none() {
                         Some(part.to_ascii_lowercase())
                     } else {
                         None
@@ -196,6 +240,15 @@ pub fn parse(input: &str) -> Query {
                 ));
             }
         }
+    }
+    if invalid
+        || q.after
+            .as_ref()
+            .zip(q.before.as_ref())
+            .is_some_and(|(a, b)| a >= b)
+    {
+        q.had_text = true;
+        return q;
     }
     if !positives.is_empty() {
         let mut mandatory = Vec::new();
@@ -312,6 +365,15 @@ mod tests {
         assert_eq!(q.past_seconds, Some(604800));
         assert!(parse("-rust").expression.is_empty());
         assert_eq!(parse("தமிழ்").expression, "\"தமிழ்\"");
+        assert_eq!(
+            parse("rust* guide -java*").expression,
+            r#""rust"* AND "guide" NOT "java"*"#
+        );
+        assert!(parse("r* site:example.org").expression.is_empty());
+        assert!(!parse("r* site:example.org").filter_only());
+        assert!(!parse("site:example.org after:2025-02-29").filter_only());
+        assert!(parse("after:2024-02-29").filter_only());
+        assert!(!parse("after:2025-01-01 before:2024-01-01").filter_only());
         assert_eq!(edit_distance("rust", "rsut"), 2);
         assert_eq!(edit_distance("search", "serch"), 1);
         assert_eq!(typo_distance("rsut", "rust", 1), Some(1));

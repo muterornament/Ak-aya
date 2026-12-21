@@ -123,20 +123,68 @@ impl Index {
         let rows = stmt.query_map([url], |r| r.get(0))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
-    pub fn suggest(&self, prefix: &str, limit: usize) -> Result<Vec<String>> {
-        let prefix = prefix.trim().to_lowercase();
-        if prefix.chars().count() < 2
-            || prefix.chars().count() > 64
-            || !prefix.chars().all(char::is_alphanumeric)
+    /// Complete the final word, optionally requiring previous words to occur in
+    /// the same indexed document. No search history, external service or query log.
+    pub fn suggest(&self, input: &str, limit: usize) -> Result<Vec<String>> {
+        if input.len() > 256 || input.ends_with(char::is_whitespace) {
+            return Ok(vec![]);
+        }
+        let words: Vec<_> = input.split_whitespace().collect();
+        if words.is_empty()
+            || words.len() > 6
+            || words
+                .iter()
+                .any(|w| !w.chars().all(char::is_alphanumeric) || w.chars().count() > 64)
         {
             return Ok(vec![]);
         }
+        let prefix = words.last().unwrap().to_lowercase();
+        if prefix.chars().count() < 2 {
+            return Ok(vec![]);
+        }
         let upper = format!("{prefix}\u{10ffff}");
-        let mut stmt=self.conn.prepare("SELECT term FROM (SELECT term,doc FROM vocabulary WHERE term>=?1 AND term<?2 LIMIT 512) ORDER BY doc DESC,term LIMIT ?3")?;
-        let rows = stmt.query_map(params![prefix, upper, limit.clamp(1, 20) as i64], |r| {
-            r.get(0)
-        })?;
-        Ok(rows.collect::<rusqlite::Result<_>>()?)
+        let limit = limit.clamp(1, 20);
+        // The vocabulary range and context probes are deliberately bounded.
+        // Single-word queries retain frequency-ordered completions.
+        let max_candidates = if words.len() == 1 { limit } else { 32 };
+        let candidates: Vec<String> = {
+            let mut stmt=self.conn.prepare("SELECT term FROM (SELECT term,doc FROM vocabulary WHERE term>=?1 AND term<?2 LIMIT 512) ORDER BY doc DESC,term LIMIT ?3")?;
+            let rows =
+                stmt.query_map(params![prefix, upper, max_candidates as i64], |r| r.get(0))?;
+            rows.collect::<rusqlite::Result<_>>()?
+        };
+        if words.len() == 1 {
+            return Ok(candidates);
+        }
+        let context = words[..words.len() - 1].join(" ");
+        let mut stmt = self
+            .conn
+            .prepare("SELECT 1 FROM search WHERE search MATCH ?1 LIMIT 1")?;
+        let mut completed = Vec::new();
+        for word in candidates {
+            let text = format!("{context} {word}");
+            let expression = words[..words.len() - 1]
+                .iter()
+                .map(|w| format!("\"{w}\""))
+                .chain(std::iter::once(format!(
+                    "\"{}\"",
+                    word.replace('"', "\"\"")
+                )))
+                .collect::<Vec<_>>()
+                .join(" AND ");
+            if !expression.is_empty()
+                && stmt
+                    .query_row([expression], |r| r.get::<_, i32>(0))
+                    .optional()?
+                    .is_some()
+            {
+                completed.push(text);
+                if completed.len() >= limit {
+                    break;
+                }
+            }
+        }
+        Ok(completed)
     }
     /// A conservative corpus-based typo suggestion, never silently rewrites a query.
     pub fn correction(&self, input: &str) -> Result<Option<String>> {
