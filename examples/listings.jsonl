@@ -1,0 +1,2 @@
+{"kind":"place","external_id":"demo-cafe","source_url":"https://example.org/demo/cafe","title":"Demo Garden Cafe","description":"Synthetic example only; not a real business.","observed_at":1735689600,"latitude":11.0,"longitude":77.0}
+{"kind":"product","external_id":"demo-notebook","source_url":"https://example.org/demo/notebook","title":"Demo notebook","description":"Synthetic example only; not a live offer.","observed_at":1735689600,"currency":"INR","price_minor":24900}

@@ -23,6 +23,13 @@ pub struct Media {
     pub width: Option<u32>,
     pub height: Option<u32>,
 }
+/// Zero size means unrestricted; aspect uses integer ratios, avoiding rounding.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct MediaFilter {
+    pub min_width: u32,
+    pub min_height: u32,
+    pub aspect: u8, // 0 any, 1 wide, 2 square-ish, 3 tall
+}
 #[derive(Debug, Serialize)]
 pub struct MediaHit {
     pub url: String,
@@ -208,6 +215,15 @@ impl Index {
         Ok(best.map(|(_, _, s)| s))
     }
     pub fn media_search(&self, input: &str, kind: &str, limit: usize) -> Result<Vec<MediaHit>> {
+        self.media_search_filtered(input, kind, limit, MediaFilter::default())
+    }
+    pub fn media_search_filtered(
+        &self,
+        input: &str,
+        kind: &str,
+        limit: usize,
+        filter: MediaFilter,
+    ) -> Result<Vec<MediaHit>> {
         let q = query::parse(input);
         if q.expression.is_empty() || q.web_only() || !matches!(kind, "image" | "video") {
             return Ok(vec![]);
@@ -219,6 +235,11 @@ impl Index {
             AND (?5 IS NULL OR pm.indexed_at<unixepoch(?5))
             AND (?6 IS NULL OR pm.indexed_at>=unixepoch()-?6)
             AND (?8 IS NULL OR COALESCE(pm.filetype,'html')=?8)
+            AND (?9=0 OR m.width>=?9) AND (?10=0 OR m.height>=?10)
+            AND (?11=0 OR (m.width>0 AND m.height>0 AND
+                CASE ?11 WHEN 1 THEN m.width*5>m.height*6
+                WHEN 2 THEN m.width*5<=m.height*6 AND m.height*5<=m.width*6
+                WHEN 3 THEN m.height*5>m.width*6 ELSE 0 END))
             ORDER BY bm25(media_search),m.url LIMIT ?7")?;
         let rows = stmt.query_map(
             params![
@@ -229,7 +250,10 @@ impl Index {
                 q.before,
                 q.past_seconds,
                 crate::policy::result_limit(limit as u64) as i64,
-                q.filetype
+                q.filetype,
+                filter.min_width,
+                filter.min_height,
+                filter.aspect
             ],
             |r| {
                 Ok(MediaHit {

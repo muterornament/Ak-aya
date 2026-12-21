@@ -59,6 +59,14 @@ GET /api/v1/search?q=rust&tab=articles
 GET /api/v1/instant?q=45%20*%2018
 ```
 
+## v0.6.0 — search verticals and index visibility
+
+- Image/video search now supports minimum dimensions and wide, square-ish, or tall aspect filtering on indexed metadata; unknown dimensions are excluded only by active dimension filters.
+- Visit `/places` to search imported places using manually entered coordinates and radius; visit `/shopping` to compare explicitly imported product prices in the same currency. No automatic location access or live provider requests. Prices remain in integer minor units.
+- The read-only `/index` dashboard and `/api/v1/index` show corpus counts, crawl jobs, allocated database size and configured memory budgets. These are not actual RSS measurements.
+- `/api/v1/search?tab=images&q=photo&min_width=640&min_height=480&aspect=1` accepts aspect values 0 (any), 1 (wide), 2 (square-ish, within 5:6–6:5), 3 (tall).
+- To try the synthetic listings locally, run `akshaya-search import-listings examples/listings.jsonl`; search cafe near 11,77 or notebook in INR. Samples are fictional.
+
 ## v0.5.0 — staged retrieval and corpus ingestion
 
 - **Two-pass retrieval:** rank compact candidate records with weighted BM25, local PageRank, same-host near-duplicate grouping and domain diversity, then generate highlighted snippets only for the displayed results. Both passes use a single read snapshot. Explicit `nosnippet` is enforced; result cards no longer fetch preview text simply to check availability.

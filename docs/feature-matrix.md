@@ -19,11 +19,11 @@ This is a living checklist. "Baseline" means implemented for the independently c
 | Sitelinks | Baseline top web result links to up to three indexed same-host destinations. |
 | People Also Ask | Planned: licensed or locally generated question corpus, deduplicated and relevance-tested. |
 | Related searches | Partial: related indexed prefix terms, no behavioral profiles. |
-| Image search | Baseline searchable image label/source metadata and known dimensions; remote image loading disabled. Color/aspect filters, reverse search, safe thumbnails planned. |
-| Video search | Baseline searchable embedded video URL/label metadata. Preview, transcripts, duration, filtering and media analysis planned. |
+| Image search | Baseline searchable image label/source metadata and known dimensions; remote image loading disabled. Minimum dimensions and aspect filters available. Color filters, reverse search, safe thumbnails planned. |
+| Video search | Baseline searchable embedded video URL/label metadata. Minimum dimensions and aspect filters when metadata is available. Preview, transcripts, duration and media analysis planned. |
 | News | Partial article metadata tab using self-declared HTML metadata; verified publishers, publication-date ordering and breaking topics planned. |
-| Maps and local | Partial: operator-supplied geotagged listings, FTS and great-circle distance API. Geocoding, map rendering, routing and licensed providers planned. |
-| Shopping | Partial: operator-imported feeds with source/time and same-currency price sorting. Live stock, prices, reviews and provider connectors planned. |
+| Maps and local | Partial: operator-supplied geotagged listings, FTS and great-circle distance API and manual-coordinate browser form. Geocoding, map rendering, routing and licensed providers planned. |
+| Shopping | Partial: operator-imported feeds with source/time and same-currency price sorting and browser results page. Live stock, prices, reviews and provider connectors planned. |
 | Calculator/units | Baseline bounded arithmetic parser and offline length, mass, time, Celsius/Fahrenheit conversions. Live currency rates planned. |
 | Weather, dictionary, live trackers | Planned provider connectors. Source timestamps, access terms and attribution mandatory. |
 | Timers, stopwatch, color picker | Baseline interactive browser utilities, local execution; timer is tab-scoped, no background alarms guarantee. |

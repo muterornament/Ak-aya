@@ -22,11 +22,12 @@ jobs:
       - name: Upload native binary and sample corpus
         uses: actions/upload-artifact@v4
         with:
-          name: akshaya-search-0.5.0-${{ matrix.os }}
+          name: akshaya-search-0.6.0-${{ matrix.os }}
           path: |
             target/release/akshaya-search
             target/release/akshaya-search.exe
             examples/documents.jsonl
+            examples/listings.jsonl
             SEARCH.md
             LICENSE
           if-no-files-found: error
