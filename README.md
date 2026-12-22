@@ -8,11 +8,11 @@ The project is designed around privacy, low resource consumption, broad hardware
 
 [Search engine](https://github.com/muterornament/Ak-aya/tree/akshaya-search) · [Service roadmap](#service-roadmap) · [Architecture](#unified-architecture) · [Contributing](#contributing) · [License](LICENSE)
 
-**[Search engine installation, CLI and API guide](https://github.com/muterornament/Ak-aya/blob/akshaya-search/SEARCH.md)** · **[Platform architecture](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/platform.md)** · **[Private workspace guide](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/workspace.md)**
+**[Search engine installation, CLI and API guide](https://github.com/muterornament/Ak-aya/blob/akshaya-search/SEARCH.md)** · **[Platform architecture](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/platform.md)** · **[Private workspace guide](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/workspace.md)** · **[Office and mailbox guide](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/office-mail.md)**
 
 ## Project status
 
-Akṣaya is in early development. The integrated **v0.8.0** source is on `akshaya-search`, including independent search, a service directory, imported reference/news/routing modules, and a separate local personal workspace. Follow [cross-platform CI](https://github.com/muterornament/Ak-aya/actions/workflows/search-ci.yml?query=branch%3Aakshaya-search) for validation. These are single-operator prototypes, not global search coverage or public multi-user cloud services. The main branch remains the ecosystem hub; the component branches share an integration baseline.
+Akṣaya is in early development. The integrated **v0.9.0** source is on `akshaya-search`, including independent search, a service directory, imported reference/news/routing modules, and a separate local personal workspace with documents, spreadsheets, presentations and local mail. Follow [cross-platform CI](https://github.com/muterornament/Ak-aya/actions/workflows/search-ci.yml?query=branch%3Aakshaya-search) for validation. These are single-operator prototypes, not global search coverage or public multi-user cloud services. The main branch remains the ecosystem hub; the component branches share an integration baseline.
 
 ## The Akṣaya ecosystem
 
@@ -30,6 +30,8 @@ This repository is the central home for all Akṣaya projects. Each service has 
 | [Akṣaya Routing](https://github.com/muterornament/Ak-aya/tree/akshaya-routing) | Bounded shortest-distance routing and graph provenance | Imported road networks |
 | [Akṣaya Workspace](https://github.com/muterornament/Ak-aya/tree/akshaya-workspace) | Notes, tasks, calendar and contacts in an isolated local database | Local CLI prototype |
 | [Akṣaya Vault](https://github.com/muterornament/Ak-aya/tree/akshaya-vault) | Streaming, hash-deduplicated file storage and verified restore | Local CLI prototype |
+| [Akṣaya Office](https://github.com/muterornament/Ak-aya/tree/akshaya-office) | Structured documents, formula spreadsheets and slide decks; static HTML/CSV/text export | Local CLI prototype |
+| [Akṣaya Mail](https://github.com/muterornament/Ak-aya/tree/akshaya-mail) | Local plain-text mailbox, drafts, folders, EML import/export and full-text search | Local CLI prototype; no delivery |
 
 Search already includes a Rust HTTP crawler, robots.txt handling, SQLite FTS5 inverted indexing, BM25, PageRank, anchor-text scoring, exact duplicate detection, a command-line interface, a browser interface and a read-only JSON API. Its scope is a single-node prototype, not global web coverage.
 
@@ -43,7 +45,7 @@ Search v0.4.0 uses disk-streamed PageRank in C, compact C++ SimHash, streaming f
 
 ## Search engine component branches
 
-Akṣaya Search is developed as one integrated Rust/C/C++ engine with an experimental Rattle policy layer. Existing search workstreams share an earlier low-memory baseline; newer component branches share the v0.8 integration snapshot. Component-specific planned features remain planned. Component changes flow back to `akshaya-search` through focused pull requests; `main` remains the ecosystem integration reference. These branches are not independently deployed copies of the search engine.
+Akṣaya Search is developed as one integrated Rust/C/C++ engine with an experimental Rattle policy layer. Existing search workstreams share an earlier low-memory baseline; newer component branches share v0.8 or the v0.9 integration snapshot. Component-specific planned features remain planned. Component changes flow back to `akshaya-search` through focused pull requests; `main` remains the ecosystem integration reference. These branches are not independently deployed copies of the search engine.
 
 | Component branch | Responsibility | Current baseline |
 | --- | --- | --- |
@@ -79,9 +81,9 @@ The following branch names are reserved conventions for planned development. The
 | **Akṣaya Gateway** | Shared service routing, authenticated APIs and request limits | `akshaya-gateway` |
 | **Akṣaya Images** | Independent image indexing and discovery | `akshaya-images` |
 | **Akṣaya Maps** | Open geographic data, map rendering, geocoding and routing | `akshaya-maps` |
-| **Akṣaya Mail** | Standards-based email, mailbox management and webmail | `akshaya-mail` |
+| **Akṣaya Mail** | Standards-based email, mailbox management and webmail | [akshaya-mail](https://github.com/muterornament/Ak-aya/tree/akshaya-mail) |
 | **Akṣaya Drive** | File storage, synchronization, sharing and versioning | `akshaya-drive` |
-| **Akṣaya Office** | Documents, spreadsheets and presentations | `akshaya-office` |
+| **Akṣaya Office** | Documents, spreadsheets and presentations | [akshaya-office](https://github.com/muterornament/Ak-aya/tree/akshaya-office) |
 | **Akṣaya Calendar** | Scheduling, reminders and calendar synchronization | `akshaya-calendar` |
 | **Akṣaya Contacts** | Address books and contact synchronization | `akshaya-contacts` |
 | **Akṣaya Browser** | Resource-conscious web browser and privacy controls | `akshaya-browser` |
@@ -96,7 +98,7 @@ The following branch names are reserved conventions for planned development. The
 | **Akṣaya Meet** | Audio, video meetings and real-time collaboration | `akshaya-meet` |
 | **Akṣaya Portal** | Unified service dashboard and navigation | `akshaya-portal` |
 
-The roadmap names below describe **future complete services**, not shipped network services. Some capabilities now have local prototypes through the branches above (portal, routing, news snapshots, reference library, calendar, contacts and file storage). Full synchronization, authentication, hosting and live data remain planned.
+The roadmap names below describe **future complete services**, not shipped network services. Some capabilities now have local prototypes through the branches above (portal, routing, news snapshots, reference library, calendar, contacts, file storage, office exports and local mail). Full synchronization, authentication, hosting and live data remain planned.
 
 ## Unified architecture
 
@@ -122,7 +124,7 @@ flowchart TB
     C --> H[Local hardware or Akṣaya Cloud - planned]
 ```
 
-The full gateway and distributed system remain a **target architecture**. The current deployment has a standalone search server and local service catalogue, separate from a private workspace CLI/database.
+The full gateway and distributed system remain a **target architecture**. The current deployment has a standalone search server and local service catalogue, separate from a private workspace CLI/database with office and mail records.
 
 ### Shared service contracts
 
