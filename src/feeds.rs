@@ -37,7 +37,7 @@ impl Index {
         let items=match root.tag_name().name(){
             "rss"=>root.children().find(|n|n.is_element() && n.tag_name().name()=="channel").context("Missing RSS channel")?,
             "feed"=>root,
-            _=>anyhow::bail!("Expected RSS or Atom");
+            _=>anyhow::bail!("Expected RSS or Atom"),
         };
         let mut count=0;
         for item in items.children().filter(|n|n.is_element() && matches!(n.tag_name().name(),"item"|"entry")).take(200){
