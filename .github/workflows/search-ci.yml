@@ -23,7 +23,7 @@ jobs:
       - name: Upload native binary and sample corpus
         uses: actions/upload-artifact@v4
         with:
-          name: akshaya-search-0.8.0-${{ matrix.os }}
+          name: akshaya-search-0.9.0-${{ matrix.os }}
           path: |
             target/release/akshaya-search
             target/release/akshaya-search.exe
@@ -35,6 +35,12 @@ jobs:
             examples/atom.xml
             docs/platform.md
             docs/workspace.md
+            docs/office-mail.md
+            examples/office-document.json
+            examples/office-sheet.json
+            examples/office-slides.json
+            examples/mail-draft.json
+            examples/mail-inbox.eml
             examples/note.json
             examples/task.json
             examples/event.json

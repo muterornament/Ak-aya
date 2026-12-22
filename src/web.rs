@@ -590,7 +590,7 @@ mod tests {
         index.import_routes(concat!(env!("CARGO_MANIFEST_DIR"),"/examples/roads.jsonl"))?;
         assert!(handle(&index,"/services",&Method::Get)?.2.contains("Utility toolkit") || handle(&index,"/services",&Method::Get)?.2.contains("Utilities"));
         let manifest:serde_json::Value=serde_json::from_str(&handle(&index,"/api/v1/services",&Method::Get)?.2)?;
-        assert!(manifest["services"].as_array().unwrap().iter().any(|s|s["id"]=="mail" && s["state"]=="planned" && s["path"].is_null()));
+        assert!(manifest["services"].as_array().unwrap().iter().any(|s|s["id"]=="mail" && s["state"]=="private-cli" && s["path"].is_null() && s["api"].is_null()));
         assert_eq!(handle(&index,"/api/v1/tool?tool=base&input=FF%2016%202",&Method::Get)?.0,200);
         assert_eq!(handle(&index,"/api/v1/tool?tool=base&input=1%201%202",&Method::Get)?.0,400);
         let html=handle(&index,"/tools?tool=text&input=%3Cscript%3E&run=1",&Method::Get)?.2;

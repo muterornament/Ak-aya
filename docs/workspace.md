@@ -70,3 +70,7 @@ native Slint frontend, CalDAV/CardDAV, WebDAV or compatible storage protocols,
 with TLS, authentication, quotas and synchronization. None of those network
 features are implied by the local CLI. The search process need not load a
 workspace database, personal index, files or any future AI runtimes.
+
+## v0.9 extensions
+
+See [office and mailbox](office-mail.md) for local documents, spreadsheets, slide decks and mail commands. These use the same private database; the search server has no access.

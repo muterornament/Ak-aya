@@ -1,6 +1,6 @@
 [package]
 name = "akshaya-search"
-version = "0.8.0"
+version = "0.9.0"
 edition = "2021"
 license = "MIT"
 description = "Independent, resource-conscious web search engine"

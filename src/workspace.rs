@@ -107,7 +107,7 @@ impl Workspace {
         let conn=Connection::open(path)?;
         Self::init(conn)
     }
-    fn init(conn:Connection)->Result<Self> {
+    pub(crate) fn init(conn:Connection)->Result<Self> {
         conn.busy_timeout(Duration::from_secs(3))?;
         // Do not accidentally attach private tables to another database.
         let app_id:i64=conn.query_row("PRAGMA application_id",[],|r|r.get(0))?;
@@ -143,6 +143,8 @@ impl Workspace {
             END;
         ")?;
         crate::vault::schema(&conn)?;
+        crate::office::schema(&conn)?;
+        crate::mail::schema(&conn)?;
         Ok(Self{conn})
     }
     pub fn get(&self,id:&str)->Result<Option<StoredEntry>>{
@@ -214,22 +216,48 @@ impl Workspace {
         let result:String=self.conn.query_row("PRAGMA quick_check",[],|r|r.get(0))?;
         ensure!(result=="ok","workspace integrity check: {result}");
         self.conn.execute("INSERT INTO personal_fts(personal_fts,rank) VALUES('integrity-check',1)",[])?;
+        self.conn.execute("INSERT INTO mail_fts(mail_fts,rank) VALUES('integrity-check',1)",[])?;
         let failures:i64=self.conn.query_row("SELECT count(*) FROM pragma_foreign_key_check",[],|r|r.get(0))?;
         ensure!(failures==0,"workspace foreign key violations");
         Ok(())
     }
 }
+pub(crate) fn valid_id(s:&str)->bool{
+    !s.is_empty() && s.len()<=64 && s.bytes().all(|b|b.is_ascii_alphanumeric() || b==b'-' || b==b'_')
+}
+pub(crate) fn read_limited(path:impl AsRef<Path>,max:usize)->Result<Vec<u8>>{
+    let path=path.as_ref();
+    let meta=fs::metadata(path)?;
+    ensure!(meta.is_file() && meta.len()<=max as u64,"expected a regular file within the size limit");
+    let file=fs::File::open(path)?;
+    ensure!(file.metadata()?.is_file(),"expected a regular file");
+    let mut data=Vec::new();file.take(max as u64+1).read_to_end(&mut data)?;
+    ensure!(data.len()<=max,"input file exceeds limit");
+    Ok(data)
+}
+pub(crate) fn write_new(path:impl AsRef<Path>,data:&[u8])->Result<()>{
+    let path=path.as_ref();
+    let mut options=OpenOptions::new();options.write(true).create_new(true);
+    #[cfg(unix)]{use std::os::unix::fs::OpenOptionsExt;options.mode(0o600);}
+    let mut file=options.open(path)?;
+    let result=file.write_all(data).and_then(|_|file.sync_all());
+    drop(file);
+    if result.is_err(){fs::remove_file(path).context("could not remove incomplete export")?;}
+    result.map_err(Into::into)
+}
 fn json<T:Serialize>(value:T)->Result<()>{
     println!("{}",serde_json::to_string_pretty(&value)?);
     Ok(())
 }
-pub const HELP:&str="workspace DB COMMAND\n  put FILE.json [EXPECTED_REVISION] (0=new)\n  get ID\n  delete ID EXPECTED_REVISION\n  list [note|task|event|contact|all] [OFFSET]\n  search QUERY\n  agenda START_UNIX END_UNIX\n  export (JSONL to stdout)\n  check\n  file-add PATH\n  file-list [OFFSET]\n  file-get ID DESTINATION\n  file-verify ID\n  file-remove ID";
+pub const HELP:&str="workspace DB COMMAND\n  put FILE.json [EXPECTED_REVISION] (0=new)\n  get ID\n  delete ID EXPECTED_REVISION\n  list [note|task|event|contact|all] [OFFSET]\n  search QUERY\n  agenda START_UNIX END_UNIX\n  export (JSONL to stdout)\n  check\n  file-add PATH\n  file-list [OFFSET]\n  file-get ID DESTINATION\n  file-verify ID\n  file-remove ID\n  office --help\n  mail --help";
 
 pub fn command(mut args:impl Iterator<Item=String>)->Result<()>{
     let Some(db)=args.next() else { println!("{HELP}");return Ok(()) };
     if db=="--help" || db=="help" {println!("{HELP}");return Ok(())}
     let action=args.next().context("missing workspace command")?;
     let rest:Vec<String>=args.collect();
+    if action=="office" {return crate::office::command(&db,&rest)}
+    if action=="mail" {return crate::mail::command(&db,&rest)}
     let (min,max)=match action.as_str(){
         "put"=>(1,2),"get"|"file-add"|"file-verify"|"file-remove"=>(1,1),
         "delete"|"agenda"|"file-get"=>(2,2),"list"=>(0,2),"file-list"=>(0,1),

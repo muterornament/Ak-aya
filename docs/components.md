@@ -38,7 +38,7 @@ The v0.5.0 integrated engine adds bounded pagination, staged snippets, field que
 Component workstreams share code and sometimes touch the same modules. Open focused pull requests, review conflicts, and periodically sync with `akshaya-search`. The automatic full CI matrix runs on the integration branch and pull requests to it. Avoid creating a complete build matrix for each initially identical branch.
 
 
-## Additional ecosystem workstreams (v0.7)
+## Additional ecosystem workstreams
 
 | Branch | Scope |
 | --- | --- |
@@ -47,8 +47,9 @@ Component workstreams share code and sometimes touch the same modules. Open focu
 | [akshaya-reference](https://github.com/muterornament/Ak-aya/tree/akshaya-reference) | Dictionary, phrasebook, knowledge and scholarly metadata |
 | [akshaya-feeds](https://github.com/muterornament/Ak-aya/tree/akshaya-feeds) | Licensed RSS/Atom import and news index |
 | [akshaya-routing](https://github.com/muterornament/Ak-aya/tree/akshaya-routing) | Directed graph storage, distance routing and future geospatial work |
-
 | [akshaya-workspace](https://github.com/muterornament/Ak-aya/tree/akshaya-workspace) | Private notes, tasks, events and contacts |
 | [akshaya-vault](https://github.com/muterornament/Ak-aya/tree/akshaya-vault) | Streaming content-addressed local file storage |
+| [akshaya-office](https://github.com/muterornament/Ak-aya/tree/akshaya-office) | Structured documents, spreadsheets and slide decks |
+| [akshaya-mail](https://github.com/muterornament/Ak-aya/tree/akshaya-mail) | Local mailbox, drafts, FTS search and EML |
 
 See [platform architecture](platform.md) and [workspace](workspace.md) for interfaces, import schemas, budgets and planned service boundaries.

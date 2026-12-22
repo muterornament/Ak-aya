@@ -1,0 +1,8 @@
+From: demo@example.org
+To: reader@example.org
+Subject: Fictional incoming message
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+This illustrative message is imported from a local file. No mail server was contacted.

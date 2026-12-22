@@ -98,7 +98,7 @@ live navigation, traffic, road access, map tiles, or turn-by-turn guidance.
 
 ## Private productivity workspace
 
-The v0.8 workspace is a separate CLI and SQLite database for local notes, tasks, events, contacts and deduplicated files. The search server never opens it. See [workspace documentation](workspace.md).
+The private workspace is a separate CLI and SQLite database for local notes, tasks, events, contacts, deduplicated files, office items and plain-text mail. The search server never opens it. See [workspace documentation](workspace.md) and [office/mail guide](office-mail.md).
 
 ## Architecture and expansion plan
 
@@ -122,8 +122,8 @@ flowchart TD
 | Discovery | Web, images, videos, articles, shopping, places | Distributed shards, quality/spam controls, media analysis |
 | Knowledge | Dictionary, phrasebook, knowledge, scholarly, news snapshots | Licensed datasets, multilingual analysis, entity graph, citations |
 | Geospatial | Place radius search and directed routing | OpenStreetMap ingestion, vector tiles, routing profiles, geocoding |
-| Productivity | Utility toolkit; local notes, tasks, calendar, contacts and files | Mail (SMTP/IMAP), Calendar (CalDAV), files (WebDAV), document formats |
-| Communication | Local contacts | Contacts (CardDAV), messaging, federation |
+| Productivity | Utility toolkit; local notes, tasks, calendar, contacts, files, office exports and mailbox | Mail (SMTP/IMAP), Calendar (CalDAV), files (WebDAV), document formats |
+| Communication | Local contacts and mailbox | Contacts (CardDAV), messaging, federation |
 | Identity | Not implemented | Self-hosted accounts, consent, access control, deletion/export |
 | Media | Indexed metadata only | Licensed hosting, encoding, subscriptions, moderation |
 | Live information | Not implemented | Weather, finance, sports providers with time and licensing |
