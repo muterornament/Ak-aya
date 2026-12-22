@@ -4,6 +4,20 @@
 
 This branch contains the integrated implementation of the Akṣaya search engine, part of the wider Akṣaya ecosystem. It crawls public HTML and plain text, builds its own persistent full-text index, and answers queries without a Google or other third-party search API. It is an early single-node implementation, not yet a replacement for a global search service.
 
+## v0.8 — private productivity workspace
+
+The local workspace now adds notes, tasks, calendar events, contacts and content-addressed file storage in a separate database, accessible only through the CLI. See [workspace setup and limits](docs/workspace.md).
+
+## v0.7 — unified local platform
+
+The service directory at **/services** joins search, ten offline utilities,
+dictionary, bilingual phrasebook, knowledge and scholarly references, imported
+RSS/Atom news and an independent bounded Dijkstra routing engine. Data-dependent
+features require licensed operator imports; no remote service or Google API is
+called. These are local prototypes rather than a global production platform.
+
+**[Platform architecture, setup, data contracts and roadmap](docs/platform.md)**
+
 ## Quick start
 
 Install stable Rust, a C compiler and a C++14 compiler (SQLite is bundled). Run these commands from the root of the `akshaya-search` branch:

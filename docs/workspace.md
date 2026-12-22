@@ -1,0 +1,72 @@
+# Akṣaya personal workspace (local prototype)
+
+The search service stays separate from the private workspace. The workspace is
+a local single-operator CLI, not a cloud account, calendar server or web mail
+system. It uses a different SQLite database with its own application ID; each
+database refuses to open the other. The HTTP search server provides no
+workspace routes. SQLite files, exports and backups are **not encrypted**; use
+a private OS account/directory and disk encryption when needed. On Unix newly
+created databases and restored files use mode 0600. File deletion is logical,
+not a guarantee of forensic erasure. No passwords, credentials or real user
+data should be checked into Git.
+
+## Commands
+
+Run from this branch, using stable Rust:
+
+```sh
+cargo build --release --locked
+cargo run --release --locked -- workspace --help
+cargo run --release --locked -- workspace data/personal.sqlite put examples/note.json
+cargo run --release --locked -- workspace data/personal.sqlite put examples/task.json
+cargo run --release --locked -- workspace data/personal.sqlite put examples/event.json
+cargo run --release --locked -- workspace data/personal.sqlite put examples/contact.json
+cargo run --release --locked -- workspace data/personal.sqlite search engineering
+cargo run --release --locked -- workspace data/personal.sqlite agenda 1760000000 1761000000
+cargo run --release --locked -- workspace data/personal.sqlite list all
+cargo run --release --locked -- workspace data/personal.sqlite check
+```
+
+The samples are fictional. Import JSON files individually. The same command
+accepts a revision argument (0=create, expected positive revision=update);
+read `get ID` before editing. `delete ID EXPECTED_REVISION` rejects stale edits.
+Notes, tasks, calendar events and contacts share an FTS5 index with bounded
+search results. Tasks use optional `due_at` and `done`; events require start
+(`due_at`) and end (`end_at`) UTC Unix seconds. Agenda returns up to 100 overlapping
+events and pending tasks due in the half-open interval. Contacts support name,
+email, phone and notes. These fields do not send mail or validate email ownership.
+No recurrence, timezone conversion, reminders, or cross-device sync yet.
+
+`workspace DB export` streams JSONL metadata and text, but does not include file
+content. For a complete backup, close all processes using the database and copy
+the SQLite file and any journal together. New record imports have 16 KiB body
+and 256-byte title limits, up to 10,000 records; SQLite cache target 512 KiB.
+The 65,536-page target cap limits normal 4 KiB-page databases to about 256 MiB
+(on-disk, not resident memory). SQLite temporary data and journals may be larger.
+
+## File storage
+
+```sh
+cargo run --release --locked -- workspace data/personal.sqlite file-add examples/note.json
+cargo run --release --locked -- workspace data/personal.sqlite file-list
+cargo run --release --locked -- workspace data/personal.sqlite file-verify 1
+cargo run --release --locked -- workspace data/personal.sqlite file-get 1 restored-note.json
+cargo run --release --locked -- workspace data/personal.sqlite file-remove 1
+```
+
+Regular files up to 32 MiB are streamed in 32 KiB chunks, stored in SQLite
+and hashed using SHA-256. Identical contents reuse one final data object.
+A provisional copy exists during import, so deduplication may still require
+temporary free disk space. Each file has independent metadata; removing its
+last reference removes the content object. Exports verify the hash and length,
+never overwrite existing destinations, and remove partial outputs on failure.
+The source file should not be modified while importing. No public file upload,
+remote sharing, automatic file indexing, encryption, or virus scanning.
+
+## Future boundaries
+
+The workspace can later become a separate authenticated service, adding a
+native Slint frontend, CalDAV/CardDAV, WebDAV or compatible storage protocols,
+with TLS, authentication, quotas and synchronization. None of those network
+features are implied by the local CLI. The search process need not load a
+workspace database, personal index, files or any future AI runtimes.

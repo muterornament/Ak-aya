@@ -16,6 +16,9 @@ pub(crate) fn summary(index: &Index) -> Result<Value> {
         "articles": count("SELECT count(*) FROM page_meta WHERE article=1")?,
         "places": count("SELECT count(*) FROM listings WHERE kind='place'")?,
         "products": count("SELECT count(*) FROM listings WHERE kind='product'")?,
+        "reference_entries": index.reference_count("")?,
+        "route_nodes": index.route_counts()?.0,
+        "route_edges": index.route_counts()?.1,
         "crawl_jobs": count("SELECT count(*) FROM crawl_jobs")?,
         "database_allocated_bytes": page_count.saturating_mul(page_size),
         "memory_profile": format!("{profile:?}").to_lowercase(),
@@ -25,7 +28,7 @@ pub(crate) fn summary(index: &Index) -> Result<Value> {
     }))
 }
 fn page(title: &str, body: &str) -> String {
-    format!("<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>{title} · Akṣaya</title><link rel='stylesheet' href='/style.css'></head><body><header><a class='brand' href='/'>Akṣaya</a><span>Independent search</span></header><main><nav aria-label='Search categories'><a href='/'>Web</a><a href='/places'>Places</a><a href='/shopping'>Shopping</a><a href='/index'>Index</a></nav><h1>{title}</h1>{body}</main></body></html>")
+    format!("<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>{title} · Akṣaya</title><link rel='stylesheet' href='/style.css'></head><body><header><a class='brand' href='/'>Akṣaya</a><span>Independent search</span></header><main><nav aria-label='Search categories'><a href='/'>Web</a><a href='/places'>Places</a><a href='/shopping'>Shopping</a><a href='/index'>Index</a><a href='/services'>All services</a></nav><h1>{title}</h1>{body}</main></body></html>")
 }
 pub(crate) fn dashboard(index: &Index) -> Result<String> {
     let data = summary(index)?;
@@ -40,6 +43,9 @@ pub(crate) fn dashboard(index: &Index) -> Result<String> {
         ("places", "Imported places"),
         ("products", "Imported products"),
         ("crawl_jobs", "Scheduled crawl jobs"),
+        ("reference_entries", "Reference records"),
+        ("route_nodes", "Routing graph nodes"),
+        ("route_edges", "Directed routing graph edges"),
         (
             "database_allocated_bytes",
             "Allocated database bytes (excludes WAL)",

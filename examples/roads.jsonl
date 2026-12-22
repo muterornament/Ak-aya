@@ -1,0 +1,9 @@
+{"type":"metadata","source_url":"https://example.org/demo/roads","license":"CC0-1.0 (fictional demo data)","observed_at":1760000000}
+{"type":"node","id":1,"name":"Demo Station","lat":11.0,"lon":77.0}
+{"type":"node","id":2,"name":"Demo Park","lat":11.001,"lon":77.0}
+{"type":"node","id":3,"name":"Demo Library","lat":11.002,"lon":77.0}
+{"type":"node","id":4,"name":"Demo Square","lat":11.003,"lon":77.0}
+{"type":"edge","from":1,"to":2,"meters":120}
+{"type":"edge","from":2,"to":3,"meters":180}
+{"type":"edge","from":1,"to":3,"meters":600}
+{"type":"edge","from":3,"to":4,"meters":120}

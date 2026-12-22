@@ -8,7 +8,7 @@ use anyhow::{bail, Context, Result};
 use std::{path::PathBuf, time::Duration};
 
 fn usage() {
-    println!("Akṣaya Search\n\nUsage:\n  akshaya-search [--db PATH] crawl URL [--max-pages N] [--delay-ms N] [--allow-private]\n  akshaya-search [--db PATH] schedule URL [PAGES] [DELAY_MS] [INTERVAL_SEC]\n  akshaya-search [--db PATH] jobs\n  akshaya-search [--db PATH] run-due [MAX_JOBS] [--allow-private]\n  akshaya-search [--db PATH] unschedule ID\n  akshaya-search [--db PATH] search QUERY\n  akshaya-search [--db PATH] serve [127.0.0.1:8080]\n  akshaya-search [--db PATH] stats\n  akshaya-search [--db PATH] evaluate JUDGMENTS.jsonl [K]\n  akshaya-search [--db PATH] backfill-fingerprints [BATCHES]\n  akshaya-search [--db PATH] import-listings FEED.jsonl\n  akshaya-search [--db PATH] import-pages DOCUMENTS.jsonl [LIMIT]\n  akshaya-search [--db PATH] local LAT LON RADIUS_KM QUERY\n  akshaya-search [--db PATH] shopping CURRENCY QUERY\n  akshaya-search [--db PATH] check-index\n  akshaya-search [--db PATH] optimize-index\n  akshaya-search [--db PATH] rebuild\n\nGlobal option: --memory ultra|low|balanced (default low; before command)\nDefault database: data/search.sqlite\n--allow-private is for trusted local/operator-controlled seeds only.");
+    println!("Akṣaya Search\n\nUsage:\n  akshaya-search [--db PATH] crawl URL [--max-pages N] [--delay-ms N] [--allow-private]\n  akshaya-search [--db PATH] schedule URL [PAGES] [DELAY_MS] [INTERVAL_SEC]\n  akshaya-search [--db PATH] jobs\n  akshaya-search [--db PATH] run-due [MAX_JOBS] [--allow-private]\n  akshaya-search [--db PATH] unschedule ID\n  akshaya-search [--db PATH] search QUERY\n  akshaya-search [--db PATH] serve [127.0.0.1:8080]\n  akshaya-search [--db PATH] stats\n  akshaya-search [--db PATH] evaluate JUDGMENTS.jsonl [K]\n  akshaya-search [--db PATH] backfill-fingerprints [BATCHES]\n  akshaya-search [--db PATH] import-listings FEED.jsonl\n  akshaya-search [--db PATH] import-pages DOCUMENTS.jsonl [LIMIT]\n  akshaya-search [--db PATH] local LAT LON RADIUS_KM QUERY\n  akshaya-search [--db PATH] shopping CURRENCY QUERY\n  akshaya-search services\n  akshaya-search workspace DB COMMAND (workspace --help)\n  akshaya-search tool NAME INPUT\n  akshaya-search [--db PATH] import-references FILE.jsonl [LIMIT]\n  akshaya-search [--db PATH] reference KIND QUERY\n  akshaya-search [--db PATH] remove-reference ID\n  akshaya-search [--db PATH] import-feed FILE.xml FEED_URL LANGUAGE LICENSE OBSERVED_UNIX\n  akshaya-search [--db PATH] import-routes FILE.jsonl\n  akshaya-search [--db PATH] route-nodes [QUERY]\n  akshaya-search [--db PATH] route FROM_ID TO_ID\n  akshaya-search [--db PATH] check-index\n  akshaya-search [--db PATH] optimize-index\n  akshaya-search [--db PATH] rebuild\n\nGlobal option: --memory ultra|low|balanced (default low; before command)\nDefault database: data/search.sqlite\n--allow-private is for trusted local/operator-controlled seeds only.");
 }
 fn run() -> Result<()> {
     let mut args = std::env::args().skip(1).peekable();
@@ -33,6 +33,19 @@ fn run() -> Result<()> {
     };
     if matches!(command.as_str(), "--help" | "-h" | "help") {
         usage();
+        return Ok(());
+    }
+    // Personal data never enters the search database or search HTTP server.
+    if command=="workspace" { return akshaya_search::workspace::command(args); }
+    // Stateless tools and service discovery do not even open a database.
+    if command=="services" {
+        println!("{}",serde_json::to_string_pretty(&akshaya_search::platform::manifest())?);
+        return Ok(());
+    }
+    if command=="tool" {
+        let name=args.next().context("missing tool name")?;
+        let input=args.collect::<Vec<_>>().join(" ");
+        println!("{}",akshaya_search::tools::run(&name,&input)?.output);
         return Ok(());
     }
     if let Some(dir) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
@@ -172,6 +185,47 @@ fn run() -> Result<()> {
                 "{}",
                 serde_json::to_string_pretty(&index.shopping_search(&query, &currency, true, 20)?)?
             );
+        }
+        "import-references" => {
+            let path=args.next().context("missing reference file")?;
+            let limit=args.next().map(|s|s.parse()).transpose()?.unwrap_or(10000);
+            if args.next().is_some(){bail!("unexpected import argument");}
+            println!("Imported {} reference records",index.import_references(path,limit)?);
+        }
+        "reference" => {
+            let kind=args.next().context("missing reference kind")?;
+            let query=args.collect::<Vec<_>>().join(" ");
+            println!("{}",serde_json::to_string_pretty(&index.reference_search(&kind,&query,"","",20)?)?);
+        }
+        "remove-reference" => {
+            let id=args.next().context("missing reference ID")?;
+            if args.next().is_some(){bail!("unexpected argument");}
+            println!("Removed: {}", index.remove_reference(&id)?);
+        }
+        "import-feed" => {
+            let path=args.next().context("missing RSS/Atom file")?;
+            let source=args.next().context("missing feed source URL")?;
+            let lang=args.next().context("missing language")?;
+            let license=args.next().context("missing license")?;
+            let observed=args.next().context("missing observation Unix timestamp")?.parse()?;
+            if args.next().is_some(){bail!("unexpected argument");}
+            println!("Imported {} feed entries",index.import_feed(path,&source,&lang,&license,observed)?);
+        }
+        "import-routes" => {
+            let path=args.next().context("missing graph file")?;
+            if args.next().is_some(){bail!("unexpected argument");}
+            let (nodes,edges)=index.import_routes(path)?;
+            println!("Imported {nodes} nodes and {edges} directed edges");
+        }
+        "route-nodes" => {
+            let query=args.collect::<Vec<_>>().join(" ");
+            println!("{}",serde_json::to_string_pretty(&index.route_nodes(&query)?)?);
+        }
+        "route" => {
+            let from=args.next().context("missing from ID")?.parse()?;
+            let to=args.next().context("missing to ID")?.parse()?;
+            if args.next().is_some(){bail!("unexpected route argument");}
+            println!("{}",serde_json::to_string_pretty(&index.route(from,to)?)?);
         }
         "check-index" => {
             index.check_index()?;

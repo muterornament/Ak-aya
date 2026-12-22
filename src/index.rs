@@ -88,6 +88,9 @@ impl Index {
     pub fn open_with_profile(path: impl AsRef<Path>, profile: MemoryProfile) -> Result<Self> {
         let conn = Connection::open(path)?;
         conn.busy_timeout(Duration::from_secs(3))?;
+        let app_id:i64=conn.query_row("PRAGMA application_id",[],|r|r.get(0))?;
+        if app_id != 0 { bail!("not an Akṣaya search database"); }
+
         conn.execute_batch(
             "PRAGMA journal_mode=WAL;
              PRAGMA synchronous=NORMAL;
@@ -137,6 +140,8 @@ impl Index {
         crate::scheduler::schema(&conn)?;
         crate::ranking::schema(&conn)?;
         crate::vertical::schema(&conn)?;
+        crate::reference::schema(&conn)?;
+        crate::routes::schema(&conn)?;
         Ok(Self { conn, profile })
     }
 

@@ -36,3 +36,19 @@ The v0.5.0 integrated engine adds bounded pagination, staged snippets, field que
 - AI owns opt-in model adapters and evaluation; cite indexed sources, do not fabricate answers, and make model cost/budgets explicit.
 
 Component workstreams share code and sometimes touch the same modules. Open focused pull requests, review conflicts, and periodically sync with `akshaya-search`. The automatic full CI matrix runs on the integration branch and pull requests to it. Avoid creating a complete build matrix for each initially identical branch.
+
+
+## Additional ecosystem workstreams (v0.7)
+
+| Branch | Scope |
+| --- | --- |
+| [akshaya-platform](https://github.com/muterornament/Ak-aya/tree/akshaya-platform) | Shared service directory, discovery contracts, unified UI and APIs |
+| [akshaya-tools](https://github.com/muterornament/Ak-aya/tree/akshaya-tools) | Stateless offline utility runtime |
+| [akshaya-reference](https://github.com/muterornament/Ak-aya/tree/akshaya-reference) | Dictionary, phrasebook, knowledge and scholarly metadata |
+| [akshaya-feeds](https://github.com/muterornament/Ak-aya/tree/akshaya-feeds) | Licensed RSS/Atom import and news index |
+| [akshaya-routing](https://github.com/muterornament/Ak-aya/tree/akshaya-routing) | Directed graph storage, distance routing and future geospatial work |
+
+| [akshaya-workspace](https://github.com/muterornament/Ak-aya/tree/akshaya-workspace) | Private notes, tasks, events and contacts |
+| [akshaya-vault](https://github.com/muterornament/Ak-aya/tree/akshaya-vault) | Streaming content-addressed local file storage |
+
+See [platform architecture](platform.md) and [workspace](workspace.md) for interfaces, import schemas, budgets and planned service boundaries.

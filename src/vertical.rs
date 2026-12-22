@@ -272,11 +272,11 @@ impl Index {
         if status != "ok" {
             bail!("SQLite quick_check: {status}");
         }
-        self.conn.execute_batch("INSERT INTO search(search,rank) VALUES('integrity-check',1); INSERT INTO listings_fts(listings_fts,rank) VALUES('integrity-check',1);")?;
+        self.conn.execute_batch("INSERT INTO search(search,rank) VALUES('integrity-check',1); INSERT INTO listings_fts(listings_fts,rank) VALUES('integrity-check',1); INSERT INTO reference_fts(reference_fts,rank) VALUES('integrity-check',1);")?;
         Ok(())
     }
     pub fn optimize_index(&self) -> Result<()> {
-        self.conn.execute_batch("INSERT INTO search(search) VALUES('optimize'); INSERT INTO listings_fts(listings_fts) VALUES('optimize'); PRAGMA optimize;")?;
+        self.conn.execute_batch("INSERT INTO search(search) VALUES('optimize'); INSERT INTO listings_fts(listings_fts) VALUES('optimize'); INSERT INTO reference_fts(reference_fts) VALUES('optimize'); PRAGMA optimize;")?;
         Ok(())
     }
 }
