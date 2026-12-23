@@ -12,11 +12,28 @@ The project is designed around privacy, low resource consumption, broad hardware
 
 ## Project status
 
-Akṣaya is in early development. The integrated **v0.10.0** source is on `akshaya-search`, including independent search, a service directory, imported reference/news/routing modules, and a separate local personal workspace with documents, spreadsheets, presentations and local mail. Follow [cross-platform CI](https://github.com/muterornament/Ak-aya/actions/workflows/search-ci.yml?query=branch%3Aakshaya-search) for validation. These are single-operator prototypes, not global search coverage or public multi-user cloud services. The main branch remains the ecosystem hub; the component branches share an integration baseline.
+Akṣaya is in early development. The integrated **v0.11.0** source is on `akshaya-search`, including independent search, a service directory, imported reference/news/routing modules, and a separate local personal workspace with documents, spreadsheets, presentations and local mail. Follow [cross-platform CI](https://github.com/muterornament/Ak-aya/actions/workflows/search-ci.yml?query=branch%3Aakshaya-search) for validation. These are single-operator prototypes, not global search coverage or public multi-user cloud services. The main branch remains the ecosystem hub; the component branches share an integration baseline.
 
 ### Use your workspace in Antarikṣa
 
-Open **Workspace** in [Antarikṣa 0.9](https://github.com/muterornament/Antarik-a/releases/tag/v0.9.0-preview) to clip a page into a note, track tasks, edit plain documents, or write an unsent email draft. Search any of these collections by word prefix. The browser talks directly to the bundled Akṣaya executable. Workspace data stays in a separate, unencrypted SQLite file on the device. Read the [native workspace guide](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/workspace.md#native-workspace) for storage paths, editing limits, and CLI access.
+Open **Workspace** in [Antarikṣa 0.10.1](https://github.com/muterornament/Antarik-a/releases/tag/v0.10.1-preview) to clip pages into notes, track tasks, edit documents, calculate spreadsheets, present slides or write unsent email drafts. Find searches titles and text, including spreadsheet source cells and slide bullets. Export saved sheets to CSV and saved documents or decks to standalone HTML. The browser talks directly to the bundled Akṣaya executable. Workspace data stays in a separate, unencrypted SQLite file on the device. Read the [native workspace guide](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/workspace.md#native-workspace) for storage paths, editing limits, and CLI access.
+
+<details>
+<summary>Try Sheets and Slides in the Windows preview</summary>
+
+Extract the ZIP and launch `Antariksa.exe`. Open **Workspace → Sheets**. Enter `12` in A1, `3` in A2 and `=SUM(A1:A2)` in A3. Choose **Calculate** to see 15. Name and save the sheet to enable **Export CSV**. The CSV contains values. Reopen the original sheet to edit its formulas.
+
+![The Sheets editor shows the formula for D4 and a calculated total of 44](docs/previews/office-0.10.1-sheet.png)
+
+In **Workspace → Slides**, enter a deck title and a slide heading. Each line below the heading becomes a bullet. Use **Add** for another slide, **Present** to navigate the deck, or save and choose **Export HTML** for a standalone copy.
+
+![A two-slide field guide in the native editor](docs/previews/office-0.10.1-slides.png)
+
+![Presentation mode with the first slide and navigation controls](docs/previews/office-0.10.1-present.png)
+
+These Windows test renders use fictional records. The current editors use Akṣaya’s own storage format and do not open XLSX or PPTX files.
+
+</details>
 
 ## The Akṣaya ecosystem
 
@@ -34,7 +51,7 @@ This repository is the central home for all Akṣaya projects. Each service has 
 | [Akṣaya Routing](https://github.com/muterornament/Ak-aya/tree/akshaya-routing) | Bounded shortest-distance routing and graph provenance | Imported road networks |
 | [Akṣaya Workspace](https://github.com/muterornament/Ak-aya/tree/akshaya-workspace) | Notes, tasks, calendar and contacts in an isolated local database | Native notes and tasks · CLI calendar and contacts |
 | [Akṣaya Vault](https://github.com/muterornament/Ak-aya/tree/akshaya-vault) | Streaming, hash-deduplicated file storage and verified restore | Local CLI prototype |
-| [Akṣaya Office](https://github.com/muterornament/Ak-aya/tree/akshaya-office) | Structured documents, formula spreadsheets and slide decks; static HTML/CSV/text export | Native plain-text editor · Office CLI |
+| [Akṣaya Office](https://github.com/muterornament/Ak-aya/tree/akshaya-office) | Structured documents, formula spreadsheets and slide decks; static HTML/CSV/text export | Native Docs, Sheets and Slides editors · Office CLI |
 | [Akṣaya Mail](https://github.com/muterornament/Ak-aya/tree/akshaya-mail) | Local plain-text mailbox, drafts, folders, EML import/export and full-text search | Native drafts · CLI mailbox · no delivery |
 
 Search already includes a Rust HTTP crawler, robots.txt handling, SQLite FTS5 inverted indexing, BM25, PageRank, anchor-text scoring, exact duplicate detection, a command-line interface, a browser interface and a read-only JSON API. Its scope is a single-node prototype, not global web coverage.
@@ -49,7 +66,7 @@ Search v0.4.0 uses disk-streamed PageRank in C, compact C++ SimHash, streaming f
 
 ## Search engine component branches
 
-Akṣaya Search is developed as one integrated Rust/C/C++ engine with an experimental Rattle policy layer. Existing search workstreams share an earlier low-memory baseline; the platform, workspace, office and mail branches share the v0.10 integration snapshot. Component-specific planned features remain planned. Component changes flow back to `akshaya-search` through focused pull requests; `main` remains the ecosystem integration reference. These branches are not independently deployed copies of the search engine.
+Akṣaya Search is developed as one integrated Rust/C/C++ engine with an experimental Rattle policy layer. Existing search workstreams share an earlier low-memory baseline; the platform, workspace, office and mail branches share the v0.11 integration snapshot. Component-specific planned features remain planned. Component changes flow back to `akshaya-search` through focused pull requests; `main` remains the ecosystem integration reference. These branches are not independently deployed copies of the search engine.
 
 | Component branch | Responsibility | Current baseline |
 | --- | --- | --- |
