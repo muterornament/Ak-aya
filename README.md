@@ -12,7 +12,11 @@ The project is designed around privacy, low resource consumption, broad hardware
 
 ## Project status
 
-Akṣaya is in early development. The integrated **v0.9.0** source is on `akshaya-search`, including independent search, a service directory, imported reference/news/routing modules, and a separate local personal workspace with documents, spreadsheets, presentations and local mail. Follow [cross-platform CI](https://github.com/muterornament/Ak-aya/actions/workflows/search-ci.yml?query=branch%3Aakshaya-search) for validation. These are single-operator prototypes, not global search coverage or public multi-user cloud services. The main branch remains the ecosystem hub; the component branches share an integration baseline.
+Akṣaya is in early development. The integrated **v0.10.0** source is on `akshaya-search`, including independent search, a service directory, imported reference/news/routing modules, and a separate local personal workspace with documents, spreadsheets, presentations and local mail. Follow [cross-platform CI](https://github.com/muterornament/Ak-aya/actions/workflows/search-ci.yml?query=branch%3Aakshaya-search) for validation. These are single-operator prototypes, not global search coverage or public multi-user cloud services. The main branch remains the ecosystem hub; the component branches share an integration baseline.
+
+### Use your workspace in Antarikṣa
+
+Open **Workspace** in [Antarikṣa 0.9](https://github.com/muterornament/Antarik-a/releases/tag/v0.9.0-preview) to clip a page into a note, track tasks, edit plain documents, or write an unsent email draft. Search any of these collections by word prefix. The browser talks directly to the bundled Akṣaya executable. Workspace data stays in a separate, unencrypted SQLite file on the device. Read the [native workspace guide](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/workspace.md#native-workspace) for storage paths, editing limits, and CLI access.
 
 ## The Akṣaya ecosystem
 
@@ -28,10 +32,10 @@ This repository is the central home for all Akṣaya projects. Each service has 
 | [Akṣaya Reference](https://github.com/muterornament/Ak-aya/tree/akshaya-reference) | Dictionary, phrasebook, knowledge and scholarly references | Imported datasets |
 | [Akṣaya Feeds](https://github.com/muterornament/Ak-aya/tree/akshaya-feeds) | RSS/Atom snapshots with source attribution | Imported datasets |
 | [Akṣaya Routing](https://github.com/muterornament/Ak-aya/tree/akshaya-routing) | Bounded shortest-distance routing and graph provenance | Imported road networks |
-| [Akṣaya Workspace](https://github.com/muterornament/Ak-aya/tree/akshaya-workspace) | Notes, tasks, calendar and contacts in an isolated local database | Local CLI prototype |
+| [Akṣaya Workspace](https://github.com/muterornament/Ak-aya/tree/akshaya-workspace) | Notes, tasks, calendar and contacts in an isolated local database | Native notes and tasks · CLI calendar and contacts |
 | [Akṣaya Vault](https://github.com/muterornament/Ak-aya/tree/akshaya-vault) | Streaming, hash-deduplicated file storage and verified restore | Local CLI prototype |
-| [Akṣaya Office](https://github.com/muterornament/Ak-aya/tree/akshaya-office) | Structured documents, formula spreadsheets and slide decks; static HTML/CSV/text export | Local CLI prototype |
-| [Akṣaya Mail](https://github.com/muterornament/Ak-aya/tree/akshaya-mail) | Local plain-text mailbox, drafts, folders, EML import/export and full-text search | Local CLI prototype; no delivery |
+| [Akṣaya Office](https://github.com/muterornament/Ak-aya/tree/akshaya-office) | Structured documents, formula spreadsheets and slide decks; static HTML/CSV/text export | Native plain-text editor · Office CLI |
+| [Akṣaya Mail](https://github.com/muterornament/Ak-aya/tree/akshaya-mail) | Local plain-text mailbox, drafts, folders, EML import/export and full-text search | Native drafts · CLI mailbox · no delivery |
 
 Search already includes a Rust HTTP crawler, robots.txt handling, SQLite FTS5 inverted indexing, BM25, PageRank, anchor-text scoring, exact duplicate detection, a command-line interface, a browser interface and a read-only JSON API. Its scope is a single-node prototype, not global web coverage.
 
@@ -45,7 +49,7 @@ Search v0.4.0 uses disk-streamed PageRank in C, compact C++ SimHash, streaming f
 
 ## Search engine component branches
 
-Akṣaya Search is developed as one integrated Rust/C/C++ engine with an experimental Rattle policy layer. Existing search workstreams share an earlier low-memory baseline; newer component branches share v0.8 or the v0.9 integration snapshot. Component-specific planned features remain planned. Component changes flow back to `akshaya-search` through focused pull requests; `main` remains the ecosystem integration reference. These branches are not independently deployed copies of the search engine.
+Akṣaya Search is developed as one integrated Rust/C/C++ engine with an experimental Rattle policy layer. Existing search workstreams share an earlier low-memory baseline; the platform, workspace, office and mail branches share the v0.10 integration snapshot. Component-specific planned features remain planned. Component changes flow back to `akshaya-search` through focused pull requests; `main` remains the ecosystem integration reference. These branches are not independently deployed copies of the search engine.
 
 | Component branch | Responsibility | Current baseline |
 | --- | --- | --- |
@@ -124,7 +128,7 @@ flowchart TB
     C --> H[Local hardware or Akṣaya Cloud - planned]
 ```
 
-The full gateway and distributed system remain a **target architecture**. The current deployment has a standalone search server and local service catalogue, separate from a private workspace CLI/database with office and mail records.
+The full gateway and distributed system remain a **target architecture**. The current deployment has a standalone search server and local service catalogue, separate from a private workspace database accessed by the CLI and the native desktop editors.
 
 ### Shared service contracts
 
