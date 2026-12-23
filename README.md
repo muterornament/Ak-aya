@@ -4,13 +4,17 @@
 
 This branch contains the integrated implementation of the Akṣaya search engine, part of the wider Akṣaya ecosystem. It crawls public HTML and plain text, builds its own persistent full-text index, and answers queries without a Google or other third-party search API. It is an early single-node implementation, not yet a replacement for a global search service.
 
+## v0.10 — native workspace support
+
+Antarikṣa can now search and edit local notes, tasks, plain-text Office documents and unsent mail drafts through a [bounded stdin interface](docs/workspace.md#native-workspace). Document titles and paragraphs are indexed on first use. No new HTTP routes or dependencies are required.
+
 ## v0.9 — local office and mail
 
-The private workspace adds structured documents, bounded spreadsheet formulas, presentation decks, static HTML/CSV/text export and a local searchable plain-text mailbox with EML import/export. See [office and mailbox guide](docs/office-mail.md). Network delivery, full office file compatibility and live graphical editing remain planned.
+The private workspace adds structured documents, bounded spreadsheet formulas, presentation decks, static HTML/CSV/text export and a local searchable plain-text mailbox with EML import/export. See [office and mailbox guide](docs/office-mail.md). Network delivery, full office file compatibility and rich document formatting remain planned.
 
 ## v0.8 — private productivity workspace
 
-The local workspace now adds notes, tasks, calendar events, contacts and content-addressed file storage in a separate database, accessible only through the CLI. See [workspace setup and limits](docs/workspace.md).
+The local workspace now adds notes, tasks, calendar events, contacts and content-addressed file storage in a separate database, accessible through the local executable. See [workspace setup and limits](docs/workspace.md).
 
 ## v0.7 — unified local platform
 

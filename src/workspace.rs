@@ -145,6 +145,7 @@ impl Workspace {
         crate::vault::schema(&conn)?;
         crate::office::schema(&conn)?;
         crate::mail::schema(&conn)?;
+        crate::desktop::schema(&conn)?;
         Ok(Self{conn})
     }
     pub fn get(&self,id:&str)->Result<Option<StoredEntry>>{
@@ -217,6 +218,7 @@ impl Workspace {
         ensure!(result=="ok","workspace integrity check: {result}");
         self.conn.execute("INSERT INTO personal_fts(personal_fts,rank) VALUES('integrity-check',1)",[])?;
         self.conn.execute("INSERT INTO mail_fts(mail_fts,rank) VALUES('integrity-check',1)",[])?;
+        self.conn.execute("INSERT INTO document_fts(document_fts,rank) VALUES('integrity-check',1)",[])?;
         let failures:i64=self.conn.query_row("SELECT count(*) FROM pragma_foreign_key_check",[],|r|r.get(0))?;
         ensure!(failures==0,"workspace foreign key violations");
         Ok(())
@@ -249,7 +251,7 @@ fn json<T:Serialize>(value:T)->Result<()>{
     println!("{}",serde_json::to_string_pretty(&value)?);
     Ok(())
 }
-pub const HELP:&str="workspace DB COMMAND\n  put FILE.json [EXPECTED_REVISION] (0=new)\n  get ID\n  delete ID EXPECTED_REVISION\n  list [note|task|event|contact|all] [OFFSET]\n  search QUERY\n  agenda START_UNIX END_UNIX\n  export (JSONL to stdout)\n  check\n  file-add PATH\n  file-list [OFFSET]\n  file-get ID DESTINATION\n  file-verify ID\n  file-remove ID\n  office --help\n  mail --help";
+pub const HELP:&str="workspace DB COMMAND\n  put FILE.json [EXPECTED_REVISION] (0=new)\n  get ID\n  delete ID EXPECTED_REVISION\n  list [note|task|event|contact|all] [OFFSET]\n  search QUERY\n  agenda START_UNIX END_UNIX\n  export (JSONL to stdout)\n  check\n  file-add PATH\n  file-list [OFFSET]\n  file-get ID DESTINATION\n  file-verify ID\n  file-remove ID\n  desktop (one JSON request on stdin)\n  office --help\n  mail --help";
 
 pub fn command(mut args:impl Iterator<Item=String>)->Result<()>{
     let Some(db)=args.next() else { println!("{HELP}");return Ok(()) };
@@ -261,7 +263,7 @@ pub fn command(mut args:impl Iterator<Item=String>)->Result<()>{
     let (min,max)=match action.as_str(){
         "put"=>(1,2),"get"|"file-add"|"file-verify"|"file-remove"=>(1,1),
         "delete"|"agenda"|"file-get"=>(2,2),"list"=>(0,2),"file-list"=>(0,1),
-        "export"|"check"=>(0,0),"search"=>(1,64),
+        "export"|"check"|"desktop"=>(0,0),"search"=>(1,64),
         _=>bail!("unknown workspace command; use workspace --help"),
     };
     ensure!((min..=max).contains(&rest.len()),"wrong number of arguments; use workspace --help");
@@ -287,6 +289,7 @@ pub fn command(mut args:impl Iterator<Item=String>)->Result<()>{
         }
         "search"=>{let query=args.by_ref().collect::<Vec<_>>().join(" ");json(w.search(&query,None)?)?;}
         "agenda"=>json(w.agenda(args.next().context("missing start")?.parse()?,args.next().context("missing end")?.parse()?)?)?,
+        "desktop"=>crate::desktop::run(&mut w)?,
         "export"=>{w.export(io::stdout().lock())?;}
         "check"=>{w.check()?;println!("Workspace integrity checks passed");}
         "file-add"=>json(w.file_add(args.next().context("missing source file")?)?)?,

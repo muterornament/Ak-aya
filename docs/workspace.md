@@ -1,7 +1,7 @@
 # Akṣaya personal workspace (local prototype)
 
 The search service stays separate from the private workspace. The workspace is
-a local single-operator CLI, not a cloud account, calendar server or web mail
+a local single-operator application, not a cloud account, calendar server or web mail
 system. It uses a different SQLite database with its own application ID; each
 database refuses to open the other. The HTTP search server provides no
 workspace routes. SQLite files, exports and backups are **not encrypted**; use
@@ -65,8 +65,7 @@ remote sharing, automatic file indexing, encryption, or virus scanning.
 
 ## Future boundaries
 
-The workspace can later become a separate authenticated service, adding a
-native Slint frontend, CalDAV/CardDAV, WebDAV or compatible storage protocols,
+The workspace can later become a separate authenticated service, adding CalDAV/CardDAV, WebDAV or compatible storage protocols,
 with TLS, authentication, quotas and synchronization. None of those network
 features are implied by the local CLI. The search process need not load a
 workspace database, personal index, files or any future AI runtimes.
@@ -74,3 +73,37 @@ workspace database, personal index, files or any future AI runtimes.
 ## v0.9 extensions
 
 See [office and mailbox](office-mail.md) for local documents, spreadsheets, slide decks and mail commands. These use the same private database; the search server has no access.
+
+## Native workspace
+
+Antarikṣa 0.9 uses the same local executable and database format. Its **Workspace**
+panel stores personal data in `AntariksaRust/personal.sqlite` under LOCALAPPDATA
+on Windows or XDG_DATA_HOME (default `~/.local/share`) on Linux. Point the CLI
+at this path to use the same data. Extracting a ZIP does not import sample records.
+The database is unencrypted. Only use a trusted local executable and directory.
+
+`akshaya-search workspace DB desktop` reads one UTF-8 JSON request up to 512 KiB
+on stdin, then exits. Close stdin to finish the request. Success writes one JSON
+value to stdout. Errors use stderr and a nonzero exit code. No HTTP endpoint is
+installed. Example requests for separate invocations follow.
+
+```jsonl
+{"op":"save","item":{"section":"note","title":"Reading","body":"Rust ownership"}}
+{"op":"list","section":"note","query":"own","offset":0}
+{"op":"open","section":"note","id":"REPLACE_WITH_ID"}
+{"op":"save","item":{"section":"note","id":"REPLACE_WITH_ID","revision":1,"title":"Reading","body":"Revised"}}
+```
+
+* Sections are `note`, `task`, `document`, and `draft`. New items omit the ID and
+  revision. Updates require the returned ID and revision. Stale changes fail.
+* List returns up to 24 summaries in descending update time, an offset, and a
+  `more` flag. Increment offset by 24 for the next page. Searches use up to 16
+  space-separated literal prefixes and 512 UTF-8 bytes. Empty queries list all.
+  FTS5 indexes document titles and paragraph text when upgrading an existing
+  workspace. This can take extra time and disk space on the first open.
+* Tasks accept `done` and preserve existing due times. Plain documents use one
+  paragraph per LF line, up to 128 paragraphs of 8192 bytes each. Use the
+  Office CLI for paragraphs with embedded line breaks, slides or spreadsheets.
+* Drafts require `from` and `to` with simple ASCII addresses. The title is the
+  ASCII subject. There is no send operation. Inbox, archive and trash remain
+  outside this interface. See [mail limits](office-mail.md).
