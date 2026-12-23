@@ -76,7 +76,7 @@ See [office and mailbox](office-mail.md) for local documents, spreadsheets, slid
 
 ## Native workspace
 
-Antarikṣa 0.9 uses the same local executable and database format. Its **Workspace**
+Antarikṣa 0.10 uses the same local executable and database format. Its **Workspace**
 panel stores personal data in `AntariksaRust/personal.sqlite` under LOCALAPPDATA
 on Windows or XDG_DATA_HOME (default `~/.local/share`) on Linux. Point the CLI
 at this path to use the same data. Extracting a ZIP does not import sample records.
@@ -94,16 +94,38 @@ installed. Example requests for separate invocations follow.
 {"op":"save","item":{"section":"note","id":"REPLACE_WITH_ID","revision":1,"title":"Reading","body":"Revised"}}
 ```
 
-* Sections are `note`, `task`, `document`, and `draft`. New items omit the ID and
+* Sections are `note`, `task`, `document`, `sheet`, `deck`, and `draft`. New items omit the ID and
   revision. Updates require the returned ID and revision. Stale changes fail.
 * List returns up to 24 summaries in descending update time, an offset, and a
   `more` flag. Increment offset by 24 for the next page. Searches use up to 16
   space-separated literal prefixes and 512 UTF-8 bytes. Empty queries list all.
-  FTS5 indexes document titles and paragraph text when upgrading an existing
+  FTS5 indexes titles, paragraphs, raw cells and slide text when upgrading an existing
   workspace. This can take extra time and disk space on the first open.
 * Tasks accept `done` and preserve existing due times. Plain documents use one
   paragraph per LF line, up to 128 paragraphs of 8192 bytes each. Use the
-  Office CLI for paragraphs with embedded line breaks, slides or spreadsheets.
+  Office CLI for paragraphs with embedded line breaks.
 * Drafts require `from` and `to` with simple ASCII addresses. The title is the
   ASCII subject. There is no send operation. Inbox, archive and trash remain
   outside this interface. See [mail limits](office-mail.md).
+
+### Spreadsheet and slide requests
+
+```jsonl
+{"op":"calculate","cells":[["12","3","=SUM(A1:B1)"]]}
+{"op":"save","item":{"section":"sheet","title":"Budget","content":{"kind":"spreadsheet","cells":[["12","3","=SUM(A1:B1)"]]}}}
+{"op":"save","item":{"section":"deck","title":"Launch","content":{"kind":"presentation","slides":[{"title":"Plan","bullets":["Build","Test"]}]}}}
+{"op":"export","section":"sheet","id":"REPLACE_WITH_ID","revision":1,"format":"csv"}
+```
+
+Calculate returns a `values` grid and creates no Office record. The editor
+keeps formulas intact when saving. Find matches raw cells, including formulas,
+and the text of slide titles and bullets. The index upgrade runs in a single
+transaction on first use. Back up the closed workspace before upgrading,
+especially if the disk or workspace is near its quota.
+
+Use `html` for saved documents or decks and `csv` for saved sheets.
+Exports are unencrypted. The reply contains a path to the file under
+`Exports` beside the database. Each ID, revision and format gets one filename.
+The command rejects stale revisions and never overwrites an existing export.
+Use the CLI for a custom destination, JSON, and multiline cells or bullets.
+See [Office formats and formulas](office-mail.md) for the full limits.

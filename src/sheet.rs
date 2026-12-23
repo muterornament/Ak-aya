@@ -86,16 +86,49 @@ impl Parser<'_,'_,'_>{
         if self.pos>start {
             let word=std::str::from_utf8(&self.input[start..self.pos]).map_err(|_|FormulaError::Syntax)?.to_ascii_uppercase();
             if self.eat(b'('){
-                if !matches!(word.as_str(),"SUM"|"AVG"|"MIN"|"MAX"){return Err(FormulaError::Syntax)}
+                if !matches!(word.as_str(),"SUM"|"AVG"|"AVERAGE"|"MIN"|"MAX"|"COUNT"|"COUNTA"){return Err(FormulaError::Syntax)}
                 let (r1,c1)=self.reference()?;
                 if !self.eat(b':'){return Err(FormulaError::Syntax)}
                 let (r2,c2)=self.reference()?;
                 if !self.eat(b')') || r1>r2 || c1>c2{return Err(FormulaError::Reference)}
-                let mut total=0.0;let mut min=f64::INFINITY;let mut max=f64::NEG_INFINITY;let mut n=0;
-                for r in r1..=r2 {for c in c1..=c2{
-                    let v=self.engine.cell(r,c,d+1)?;total=finite(total+v)?;min=min.min(v);max=max.max(v);n+=1;
-                }}
-                return finite(match word.as_str(){"SUM"=>total,"AVG"=>total/n as f64,"MIN"=>min,_=>max})
+                let mut total = 0.0;
+                let mut min = f64::INFINITY;
+                let mut max = f64::NEG_INFINITY;
+                let mut count = 0usize;
+                for r in r1..=r2 {
+                    for c in c1..=c2 {
+                        if matches!(word.as_str(), "COUNT" | "COUNTA") {
+                            self.engine.tick()?;
+                            let raw = self.engine.cells.get(r).and_then(|row| row.get(c))
+                                .map(String::as_str).unwrap_or("");
+                            if raw.is_empty() { continue; }
+                            if word == "COUNTA" {
+                                // Follow references even in counts so cycles stay visible.
+                                if raw.starts_with('=') { self.engine.cell(r,c,d+1)?; }
+                            } else if !raw.starts_with('=') &&
+                                !raw.trim().parse::<f64>().is_ok_and(f64::is_finite) {
+                                continue;
+                            } else {
+                                self.engine.cell(r,c,d+1)?;
+                            }
+                            count += 1;
+                            continue;
+                        }
+                        let v = self.engine.cell(r,c,d+1)?;
+                        match word.as_str() {
+                            "MIN" => min = min.min(v),
+                            "MAX" => max = max.max(v),
+                            _ => total = finite(total + v)?,
+                        }
+                        count += 1;
+                    }
+                }
+                return finite(match word.as_str() {
+                    "AVG" | "AVERAGE" => total / count as f64,
+                    "COUNT" | "COUNTA" => count as f64,
+                    "MIN" => min, "MAX" => max, _ => total,
+                });
+
             }
             self.pos=start;
             let (r,c)=self.reference()?;
@@ -154,6 +187,22 @@ pub fn csv(cells:&[Vec<String>])->Result<String>{
 mod tests{
     use super::*;
     fn row(v:&[&str])->Vec<String>{v.iter().map(|s|s.to_string()).collect()}
+    #[test]
+    fn count_cells_and_keep_min_max_independent_of_sum() -> Result<()> {
+        let cells = vec![
+            row(&["9", "", "text", "=A1*2", "=COUNT(A1:D1)", "=COUNTA(A1:D1)"]),
+            row(&["1e308", "1e308", "=MAX(A2:B2)", "=MIN(A2:B2)", "=AVERAGE(A1:B1)"]),
+            row(&["=COUNTA(A3:B3)", "=COUNT(B3:C3)", "=COUNT(AA1:AF128)"]),
+        ];
+        let result = values(&cells)?;
+        assert_eq!(&result[0][4..], &["2","3"]);
+        assert_eq!(result[1][2].parse::<f64>()?, 1e308);
+        assert_eq!(result[1][3].parse::<f64>()?, 1e308);
+        assert_eq!(result[1][4], "4.5");
+        assert_eq!(&result[2][..3], &["#CYCLE!","#CYCLE!","0"]);
+        Ok(())
+    }
+
     #[test]
     fn arithmetic_ranges_cycles_and_csv()->Result<()>{
         let cells=vec![row(&["2","3","=SUM(A1:B1)","=A1+B1*2","=AVG(A1:B1)","=MIN(A1:B1)","=MAX(A1:B1)"]),

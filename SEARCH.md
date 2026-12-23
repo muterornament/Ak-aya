@@ -4,6 +4,10 @@
 
 This branch contains the integrated implementation of the Akṣaya search engine, part of the wider Akṣaya ecosystem. It crawls public HTML and plain text, builds its own persistent full-text index, and answers queries without a Google or other third-party search API. It is an early single-node implementation, not yet a replacement for a global search service.
 
+## v0.11 — native Sheets and Slides
+
+[Antarikṣa](https://github.com/muterornament/Antarik-a) can edit spreadsheets and slide decks using the same local Office records as the CLI. The workspace indexes source cells, titles and bullets, calculates unsaved sheets, and exports saved revisions to CSV or HTML. See [desktop commands and limits](docs/workspace.md#native-workspace).
+
 ## v0.10 — native workspace support
 
 Antarikṣa can now search and edit local notes, tasks, plain-text Office documents and unsent mail drafts through a [bounded stdin interface](docs/workspace.md#native-workspace). Document titles and paragraphs are indexed on first use. No new HTTP routes or dependencies are required.

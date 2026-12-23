@@ -4,7 +4,7 @@ pub mod ingest;
 pub mod web;
 
 pub const BOT: &str = "AkshayaBot";
-pub const USER_AGENT: &str = "AkshayaBot/0.10 (+https://github.com/muterornament/Ak-aya)";
+pub const USER_AGENT: &str = "AkshayaBot/0.11 (+https://github.com/muterornament/Ak-aya)";
 
 pub mod catalog;
 pub mod instant;

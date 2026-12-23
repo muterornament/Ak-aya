@@ -1,7 +1,7 @@
-# Akṣaya office and mailbox · v0.9
+# Akṣaya office and mailbox · v0.11
 
 The new services run in the existing private workspace database. They are
-CLI-first prototypes, separate from the public search HTTP process. No new Rust
+available through the CLI and native Antarikṣa editors, separate from the public search HTTP process. No new Rust
 dependencies, network mail listeners, office-suite runtimes or background
 services are needed. The database and exports are unencrypted; keep them in a
 private local directory and do not commit real data.
@@ -41,6 +41,10 @@ with `=`; literal empty cells are zero in formulas. Text references return
 `#VALUE!`; division by zero, cycles, invalid references and resource limits
 are visible error cells. Evaluation caches results and is capped at 100,000
 steps and depth 48. This is a small formula language, not Excel compatibility.
+`AVERAGE` aliases `AVG`. `COUNT` counts numeric cells including numeric text
+and formulas. `COUNTA` counts nonempty cells. Both propagate formula errors.
+Unlike COUNT, AVG counts empty references as zero. MIN and MAX compare values
+without adding them, so an overflowing sum does not invalidate their results.
 CSV fields are quoted; suspicious formula-like raw text gets a leading
 apostrophe to reduce spreadsheet injection. The JSON retains original values.
 HTML escapes content, contains a restrictive CSP and no scripts or network
@@ -48,8 +52,7 @@ resources. It is a static export, not a graphical live editor.
 
 The service stores up to 2,000 items and 256 KiB serialized content per item,
 subject to the workspace database quota. Markdown editing, DOCX/XLSX/PPTX
-import/export, charts, rich styling, collaboration and native Slint editing
-interfaces remain future work.
+import/export, charts, rich styling, collaboration and full office file compatibility remain future work.
 
 ## Local mailbox
 
