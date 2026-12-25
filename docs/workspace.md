@@ -165,3 +165,32 @@ entry. Deletion is logical and cannot guarantee forensic erasure.
   `after:`, `before:` and `past:` refer to the time saved, in UTC.
 * The workspace integrity check includes the reading index. The original
   JSONL export excludes reading snapshots. Back up the closed database.
+
+### Test the Reader on your hardware
+
+The `akshaya-reader` branch includes a Python 3.8+ standard-library
+[benchmark](../tools/benchmark_reader.py). The executable and index are Rust
+and SQLite. Python is only needed to drive this test. From the repository root
+on that branch, run the following commands on Linux or macOS.
+
+```sh
+cargo build --release --locked
+python3 tools/benchmark_reader.py target/release/akshaya-search --count 2000
+```
+
+On Windows, use the same build command and then run
+`py -3 tools/benchmark_reader.py target/release/akshaya-search.exe --count 2000`.
+You can also point the script at the engine in the extracted browser preview.
+
+The script creates a temporary database, writes synthetic English and Tamil
+text, and opens a new process for every request just as the browser does.
+It uses no network or personal data. The JSON output reports database files
+on disk after the initial saves, total time for those saves and median and
+95th percentile times for 20 first-page searches. Each search matches every
+article. Timings include process startup and JSON parsing. Browser rendering
+and public web search are outside this measurement.
+
+Omit `--count` for a quick 100-article check. A full run also checks refusal
+of a 2,001st article. Both runs check pagination, clean source URLs, duplicate
+saves, star and read state, stale deletes, and removal from search. A failed
+check exits with an error. The temporary database is discarded at exit.
