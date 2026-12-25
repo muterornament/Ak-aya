@@ -2,21 +2,35 @@
 
 **One open ecosystem. Independent services. Efficient computing.**
 
-Akṣaya is an open-source initiative to develop an independent alternative to the major services of the Google ecosystem. Our goal is not to copy proprietary products or rely on their search APIs, but to build interoperable alternatives using publicly documented research, open standards and transparent engineering.
+Akṣaya is building open-source alternatives to Google services. The search engine crawls, indexes and ranks pages on your own hardware. Its companion browser, Antarikṣa, uses the same engine to search the web index and runs a separate local workspace for personal data.
 
-The project is designed around privacy, low resource consumption, broad hardware compatibility, self-hosting and a unified experience. Individuals should be able to run a small deployment on existing hardware, while communities and organizations can operate larger deployments as demand grows.
+The projects share a focus on privacy, modest memory use and self-hosting. We use open standards and published research so contributors can inspect the algorithms and connect services without proprietary search APIs.
 
-[Search engine](https://github.com/muterornament/Ak-aya/tree/akshaya-search) · [Service roadmap](#service-roadmap) · [Architecture](#unified-architecture) · [Contributing](#contributing) · [License](LICENSE)
+[Search engine](https://github.com/muterornament/Ak-aya/tree/akshaya-search) · [Offline Reader](#save-and-search-articles-offline) · [Service roadmap](#service-roadmap) · [Architecture](#unified-architecture) · [Contributing](#contributing) · [License](LICENSE)
 
-**[Search engine installation, CLI and API guide](https://github.com/muterornament/Ak-aya/blob/akshaya-search/SEARCH.md)** · **[Platform architecture](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/platform.md)** · **[Private workspace guide](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/workspace.md)** · **[Office and mailbox guide](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/office-mail.md)**
+**[Search installation, CLI and API guide](https://github.com/muterornament/Ak-aya/blob/akshaya-search/SEARCH.md)** · **[Platform architecture](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/platform.md)** · **[Private workspace guide](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/workspace.md)** · **[Office and mailbox guide](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/office-mail.md)**
 
 ## Project status
 
-Akṣaya is in early development. The integrated **v0.11.0** source is on `akshaya-search`, including independent search, a service directory, imported reference/news/routing modules, and a separate local personal workspace with documents, spreadsheets, presentations and local mail. Follow [cross-platform CI](https://github.com/muterornament/Ak-aya/actions/workflows/search-ci.yml?query=branch%3Aakshaya-search) for validation. These are single-operator prototypes, not global search coverage or public multi-user cloud services. The main branch remains the ecosystem hub; the component branches share an integration baseline.
+The integrated **v0.12.0** source lives on [akshaya-search](https://github.com/muterornament/Ak-aya/tree/akshaya-search). It includes a single-node search engine, a service directory, imported reference, news and routing data, and a separate local workspace. Reader adds full-text search across articles saved in Antarikṣa. These prototypes support a single operator. See the [cross-platform build and tests](https://github.com/muterornament/Ak-aya/actions/workflows/search-ci.yml?query=branch%3Aakshaya-search).
+
+### Save and search articles offline
+
+[Download Antarikṣa for Windows x64](https://github.com/muterornament/Antarik-a/releases/download/v0.11.0-preview/Antariksa-0.11.0-windows-x64.zip), extract the ZIP and run `Antariksa.exe`. Akṣaya 0.12 is bundled.
+
+1. Open an HTTP or HTTPS article. Choose **Reader** or press **Ctrl+Shift+Y** to preview its text.
+2. Choose **Save offline**. From a new tab, open **Reader** to see your saved articles.
+3. Select **Unread** or **Starred**, enter a phrase such as `"memory safety"` and choose **Find**. Add `site:example.org` to restrict results to a source. Use **Focus** to hide the list while reading.
+
+![A Windows test render of the native Reader with a sample astronomy article and searchable reading list](docs/previews/reader-0.11.0.png)
+
+The [local reading index](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/workspace.md#offline-reading-list) stores up to 2,000 text snapshots, each capped at 64 KiB. It stays separate from public search and has no HTTP endpoint. The local database is unencrypted. Saved links omit URL queries and fragments, so a source link may reopen a different page.
+
+To measure performance on your computer, run the [Reader benchmark](https://github.com/muterornament/Ak-aya/blob/akshaya-reader/docs/workspace.md#test-the-reader-on-your-hardware) against the bundled engine. It uses a temporary database with English and Tamil articles. The test includes starting the helper for each request.
 
 ### Use your workspace in Antarikṣa
 
-Open **Workspace** in [Antarikṣa 0.10.1](https://github.com/muterornament/Antarik-a/releases/tag/v0.10.1-preview) to clip pages into notes, track tasks, edit documents, calculate spreadsheets, present slides or write unsent email drafts. Find searches titles and text, including spreadsheet source cells and slide bullets. Export saved sheets to CSV and saved documents or decks to standalone HTML. The browser talks directly to the bundled Akṣaya executable. Workspace data stays in a separate, unencrypted SQLite file on the device. Read the [native workspace guide](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/workspace.md#native-workspace) for storage paths, editing limits, and CLI access.
+Open **Workspace** in [Antarikṣa 0.11.0](https://github.com/muterornament/Antarik-a/releases/tag/v0.11.0-preview) to clip pages into notes, track tasks, edit documents, calculate spreadsheets, present slides or write unsent email drafts. Find searches titles and text, including spreadsheet source cells and slide bullets. Export saved sheets to CSV and saved documents or decks to standalone HTML. The browser talks directly to the bundled Akṣaya executable. Workspace data stays in a separate, unencrypted SQLite file on the device. Read the [native workspace guide](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/workspace.md#native-workspace) for storage paths, editing limits, and CLI access.
 
 <details>
 <summary>Try Sheets and Slides in the Windows preview</summary>
@@ -49,6 +63,7 @@ This repository is the central home for all Akṣaya projects. Each service has 
 | [Akṣaya Reference](https://github.com/muterornament/Ak-aya/tree/akshaya-reference) | Dictionary, phrasebook, knowledge and scholarly references | Imported datasets |
 | [Akṣaya Feeds](https://github.com/muterornament/Ak-aya/tree/akshaya-feeds) | RSS/Atom snapshots with source attribution | Imported datasets |
 | [Akṣaya Routing](https://github.com/muterornament/Ak-aya/tree/akshaya-routing) | Bounded shortest-distance routing and graph provenance | Imported road networks |
+| [Akṣaya Reader](https://github.com/muterornament/Ak-aya/tree/akshaya-reader) | Offline article extraction, local full-text search, stars and reading status | [Native Reader](#save-and-search-articles-offline) · [Local protocol](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/workspace.md#offline-reading-list) |
 | [Akṣaya Workspace](https://github.com/muterornament/Ak-aya/tree/akshaya-workspace) | Notes, tasks, calendar and contacts in an isolated local database | Native notes and tasks · CLI calendar and contacts |
 | [Akṣaya Vault](https://github.com/muterornament/Ak-aya/tree/akshaya-vault) | Streaming, hash-deduplicated file storage and verified restore | Local CLI prototype |
 | [Akṣaya Office](https://github.com/muterornament/Ak-aya/tree/akshaya-office) | Structured documents, formula spreadsheets and slide decks; static HTML/CSV/text export | Native Docs, Sheets and Slides editors · Office CLI |
@@ -58,15 +73,23 @@ Search already includes a Rust HTTP crawler, robots.txt handling, SQLite FTS5 in
 
 ## Memory-first engine
 
-Search v0.4.0 uses disk-streamed PageRank in C, compact C++ SimHash, streaming feeds and selectable SQLite/crawl budgets. The default low profile targets a 2 MiB SQLite page cache; ultra targets 512 KiB, balanced 8 MiB. In one local Linux debug-build synthetic benchmark (10,000 pages), peak process RSS fell from 15.11 MiB to 8.20 MiB (low) and 6.63 MiB (ultra), with the same indexed database size. These measurements are not hard RAM limits or live/global crawling claims. [Benchmark and tradeoffs](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/memory.md).
+Akṣaya uses disk-streamed PageRank in C, compact C++ SimHash, streaming feeds and selectable SQLite and crawl budgets. The [v0.12 Linux benchmark](https://github.com/muterornament/Ak-aya/actions/runs/51737473343/job/159940374950) measured the search process with 1,000 synthetic documents.
+
+| Profile | SQLite cache target | Peak process RSS | Median query | 95th percentile |
+| --- | ---: | ---: | ---: | ---: |
+| Ultra | 512 KiB | 5,808 KiB | 1.456 ms | 1.600 ms |
+| Low (default) | 2 MiB | 6,440 KiB | 1.505 ms | 1.563 ms |
+| Balanced | 8 MiB | 6,468 KiB | 1.467 ms | 1.503 ms |
+
+These results cover a single run of the search benchmark. Live crawls, desktop readers and browser tabs have different memory costs. Cache targets only govern the SQLite cache. See [benchmark and tradeoffs](https://github.com/muterornament/Ak-aya/blob/akshaya-search/docs/memory.md).
 
 ## Browser integration
 
-[Antarikṣa](https://github.com/muterornament/Antarik-a) is the companion browser project, designed to use the Akṣaya Search API locally rather than a third-party search engine.
+[Antarikṣa](https://github.com/muterornament/Antarik-a) uses its own Rust rendering engine and Slint desktop UI. It runs Akṣaya Search on loopback and uses a private process pipe for personal data. The [Windows preview](https://github.com/muterornament/Antarik-a/releases/tag/v0.11.0-preview) has partial HTML and CSS support. It does not automatically execute website JavaScript.
 
 ## Search engine component branches
 
-Akṣaya Search is developed as one integrated Rust/C/C++ engine with an experimental Rattle policy layer. Existing search workstreams share an earlier low-memory baseline; the platform, workspace, office and mail branches share the v0.11 integration snapshot. Component-specific planned features remain planned. Component changes flow back to `akshaya-search` through focused pull requests; `main` remains the ecosystem integration reference. These branches are not independently deployed copies of the search engine.
+Akṣaya Search is developed as one integrated Rust/C/C++ engine with an experimental Rattle policy layer. The platform, workspace and reader branches share the v0.12 integration snapshot. Office and mail remain on their v0.11 baseline. Earlier component branches are starting points for development. Changes flow back to `akshaya-search` through focused pull requests. The `main` branch connects the projects and documents their progress.
 
 | Component branch | Responsibility | Current baseline |
 | --- | --- | --- |
@@ -93,7 +116,7 @@ Search v0.2.0 adds quoted phrases, exclusion and site/filetype/indexed-time filt
 
 ### Service roadmap
 
-The following branch names are reserved conventions for planned development. They are shown as names rather than links until the corresponding branch actually exists.
+Links point to existing development branches or repositories. Plain branch names are proposals.
 
 | Service | Intended role | Proposed branch |
 | --- | --- | --- |
@@ -107,7 +130,7 @@ The following branch names are reserved conventions for planned development. The
 | **Akṣaya Office** | Documents, spreadsheets and presentations | [akshaya-office](https://github.com/muterornament/Ak-aya/tree/akshaya-office) |
 | **Akṣaya Calendar** | Scheduling, reminders and calendar synchronization | `akshaya-calendar` |
 | **Akṣaya Contacts** | Address books and contact synchronization | `akshaya-contacts` |
-| **Akṣaya Browser** | Resource-conscious web browser and privacy controls | `akshaya-browser` |
+| **Antarikṣa** | Independent Rust browser with local Akṣaya Search | [Browser repository](https://github.com/muterornament/Antarik-a) |
 | **Akṣaya Video** | Video publishing, discovery and adaptive streaming | `akshaya-video` |
 | **Akṣaya News** | News aggregation, source discovery and topical search | `akshaya-news` |
 | **Akṣaya Photos** | Local and hosted photo libraries and search | `akshaya-photos` |
