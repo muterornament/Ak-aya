@@ -44,6 +44,7 @@ pub const SERVICES:&[Service]=&[
     service!("weather","Weather","Licensed forecast provider and timestamps required."),
     service!("finance","Finance","Historical and market data providers, never fabricated prices."),
     private_service!("mail","Mail","workspace DB mail --help","Local plain-text mailbox, drafts and EML import/export. SMTP/IMAP and delivery are planned."),
+    private_service!("reading","Reading list","workspace DB desktop","Save and search offline text snapshots in Antarikṣa Reader."),
     private_service!("notes","Notes","workspace DB put FILE.json","Searchable local notes with revision checks."),
     private_service!("tasks","Tasks","workspace DB list task","Local tasks and due dates; no account or sync."),
     private_service!("calendar","Calendar","workspace DB agenda START_UNIX END_UNIX","Local events and due tasks; CalDAV and reminders are planned."),

@@ -4,6 +4,10 @@
 
 This branch contains the integrated implementation of the Akṣaya search engine, part of the wider Akṣaya ecosystem. It crawls public HTML and plain text, builds its own persistent full-text index, and answers queries without a Google or other third-party search API. It is an early single-node implementation, not yet a replacement for a global search service.
 
+## v0.12 — offline reading list
+
+[Antarikṣa Reader](https://github.com/muterornament/Antarik-a) can save searchable plain-text snapshots to the separate personal workspace. The [reading list](docs/workspace.md#offline-reading-list) uses SQLite FTS5 with BM25 ranking, phrase and domain filters, unread and starred views, and revision checks. It adds no network endpoints or Rust dependencies.
+
 ## v0.11 — native Sheets and Slides
 
 [Antarikṣa](https://github.com/muterornament/Antarik-a) can edit spreadsheets and slide decks using the same local Office records as the CLI. The workspace indexes source cells, titles and bullets, calculates unsaved sheets, and exports saved revisions to CSV or HTML. See [desktop commands and limits](docs/workspace.md#native-workspace).

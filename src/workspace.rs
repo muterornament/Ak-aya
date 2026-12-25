@@ -146,6 +146,7 @@ impl Workspace {
         crate::office::schema(&conn)?;
         crate::mail::schema(&conn)?;
         crate::desktop::schema(&conn)?;
+        crate::reading::schema(&conn)?;
         Ok(Self{conn})
     }
     pub fn get(&self,id:&str)->Result<Option<StoredEntry>>{
@@ -219,6 +220,7 @@ impl Workspace {
         self.conn.execute("INSERT INTO personal_fts(personal_fts,rank) VALUES('integrity-check',1)",[])?;
         self.conn.execute("INSERT INTO mail_fts(mail_fts,rank) VALUES('integrity-check',1)",[])?;
         self.conn.execute("INSERT INTO document_fts(document_fts,rank) VALUES('integrity-check',1)",[])?;
+        self.conn.execute("INSERT INTO reading_fts(reading_fts,rank) VALUES('integrity-check',1)",[])?;
         let failures:i64=self.conn.query_row("SELECT count(*) FROM pragma_foreign_key_check",[],|r|r.get(0))?;
         ensure!(failures==0,"workspace foreign key violations");
         Ok(())

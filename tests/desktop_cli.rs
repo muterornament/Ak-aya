@@ -118,3 +118,38 @@ fn native_office_search_calculation_and_exports() {
     assert!(workspace(&db).arg("check").output().unwrap().status.success());
     fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn reading_list_survives_restarts_and_rejects_stale_writes() {
+    let dir = std::env::temp_dir().join(format!("ak-reading-{}-{}",std::process::id(),
+        SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()));
+    fs::create_dir(&dir).unwrap();
+    let db = dir.join("personal.sqlite");
+    let reader = |request:Value| json!({"op":"reading","request":request});
+    let save = reader(json!({"action":"save","source":"https://example.org/post?id=123#key",
+        "title":"Rust notes","body":"Memory safety and borrowing."}));
+    let first = ok(&db,save.clone());
+    assert_eq!(first["source"],"https://example.org/post");
+    assert_eq!(first["duplicate"],false);
+    let id = &first["id"];
+    let mark = reader(json!({"action":"mark","id":id,"revision":1,"starred":true,"finished":true}));
+    let marked = ok(&db,mark.clone());
+    assert_eq!(marked["revision"],2);
+    assert!(!send(&db,mark).status.success());
+    let duplicate = ok(&db,save);
+    assert_eq!(duplicate["id"],*id);
+    assert_eq!(duplicate["duplicate"],true);
+    assert_eq!(duplicate["starred"],true);
+    let list = |filter| ok(&db,reader(json!({"action":"list","query":"borrow*","filter":filter})));
+    assert_eq!(list("unread")["items"],json!([]));
+    assert_eq!(list("starred")["items"][0]["id"],*id);
+    let open = reader(json!({"action":"open","id":id}));
+    assert_eq!(ok(&db,open.clone())["body"],first["body"]);
+    let remove = |revision| reader(json!({"action":"remove","id":id,"revision":revision}));
+    assert!(!send(&db,remove(1)).status.success());
+    ok(&db,remove(2));
+    assert!(!send(&db,open).status.success());
+    assert_eq!(list("all")["items"],json!([]));
+    assert!(workspace(&db).arg("check").output().unwrap().status.success());
+    fs::remove_dir_all(dir).unwrap();
+}

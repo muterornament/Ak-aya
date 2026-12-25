@@ -88,6 +88,7 @@ impl Section {
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "lowercase", deny_unknown_fields)]
 enum Request {
+    Reading { request: crate::reading::Command },
     List {
         section: Section,
         #[serde(default)] query: String,
@@ -319,6 +320,7 @@ pub(crate) fn run(w: &mut Workspace) -> Result<()> {
     io::stdin().lock().take(MAX_REQUEST + 1).read_to_end(&mut data)?;
     ensure!(data.len() <= MAX_REQUEST as usize, "Desktop request exceeds 512 KiB.");
     let result = match serde_json::from_slice::<Request>(&data)? {
+        Request::Reading { request } => crate::reading::run(w, request)?,
         Request::List { section, query, offset } => list(w, section, &query, offset)?,
         Request::Open { section, id } => serde_json::to_value(open(w, section, id)?)?,
         Request::Save { item } => serde_json::to_value(save(w, item)?)?,

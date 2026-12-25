@@ -76,7 +76,7 @@ See [office and mailbox](office-mail.md) for local documents, spreadsheets, slid
 
 ## Native workspace
 
-Antarikṣa 0.10 uses the same local executable and database format. Its **Workspace**
+Antarikṣa 0.11 uses the same local executable and database format. Its **Workspace**
 panel stores personal data in `AntariksaRust/personal.sqlite` under LOCALAPPDATA
 on Windows or XDG_DATA_HOME (default `~/.local/share`) on Linux. Point the CLI
 at this path to use the same data. Extracting a ZIP does not import sample records.
@@ -129,3 +129,39 @@ Exports are unencrypted. The reply contains a path to the file under
 The command rejects stale revisions and never overwrites an existing export.
 Use the CLI for a custom destination, JSON, and multiline cells or bullets.
 See [Office formats and formulas](office-mail.md) for the full limits.
+
+## Offline reading list
+
+Open **Reader** in Antarikṣa 0.11, review the extracted text, and choose
+**Save offline**. The reader uses the personal workspace database. The index
+stores text, titles and hosts separately from the public search index. It
+never fetches a URL. The saved source omits query parameters and fragments,
+so opening the original may lead to a different page. The title, URL path and
+text may still contain personal information. The database is unencrypted.
+
+`workspace DB desktop` accepts one JSON request on standard input per run.
+The following examples use a fictional source and assume the first saved ID is 1.
+
+```jsonl
+{"op":"reading","request":{"action":"save","source":"https://example.org/guide","title":"Guide","body":"Rust memory safety","clipped":false}}
+{"op":"reading","request":{"action":"list","query":"site:example.org \"memory safety\"","filter":"unread","offset":0}}
+{"op":"reading","request":{"action":"open","id":1}}
+{"op":"reading","request":{"action":"mark","id":1,"revision":1,"starred":true,"finished":false}}
+{"op":"reading","request":{"action":"remove","id":1,"revision":2}}
+```
+
+Use returned IDs and revisions for changes. Saved text is immutable. Saving an
+identical source, title, text and clipping flag reuses its ID and keeps its flags.
+Changed text creates a separate snapshot. Removing a snapshot deletes its index
+entry. Deletion is logical and cannot guarantee forensic erasure.
+
+* Limits are 2,000 snapshots per database, 64 KiB of UTF-8 text per snapshot,
+  512 bytes per title and the existing database quota. The list returns 12
+  summaries per page. Advance the offset by 12 if `more` is true.
+* Filters are `all`, `unread` and `starred`. Empty queries show newest first.
+  Text queries use the same query compiler as web search, ranked by BM25
+  with extra weight for titles. Try `intitle:rust`, `site:example.org`,
+  `"memory safety" -unsafe`, `borrow*`, `inurl:guide`, or `sort:recent`.
+  `after:`, `before:` and `past:` refer to the time saved, in UTC.
+* The workspace integrity check includes the reading index. The original
+  JSONL export excludes reading snapshots. Back up the closed database.
