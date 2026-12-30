@@ -1,0 +1,20 @@
+namespace akshaya_core
+
+test "title hits carry more weight than body hits" {
+    assert rank_score(1, 0, false, 0) > rank_score(0, 1, false, 0)
+}
+
+test "exact phrase and freshness add deterministic boosts" {
+    assert rank_score(0, 0, true, 0) == 32
+    assert rank_score(0, 0, false, 10) == 10
+}
+
+test "ranking clamps untrusted counters" {
+    assert rank_score(1000, 1000, false, 1000) == 16 * 8 + 64 * 2 + 10
+}
+
+test "equal scores use ascending document id" {
+    assert precedes(20, 3, 20, 4)
+    assert !precedes(20, 4, 20, 3)
+    assert precedes(21, 99, 20, 1)
+}
