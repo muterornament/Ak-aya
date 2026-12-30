@@ -1,0 +1,18 @@
+namespace akshaya_core
+
+/// Deterministic integer ranking signal used before the full BM25 port.
+/// Counts are capped so untrusted index values cannot overflow the score.
+pub fn rank_score(title_hits: u64, body_hits: u64, exact_phrase: bool, freshness: u64) -> u64 {
+    let title = if title_hits > 16 { 16 } else { title_hits }
+    let body = if body_hits > 64 { 64 } else { body_hits }
+    let fresh = if freshness > 10 { 10 } else { freshness }
+    let exact = if exact_phrase { 32 } else { 0 }
+    title * 8 + body * 2 + exact + fresh
+}
+
+/// Stable tie-break key: lower document id wins equal-score ordering.
+pub fn precedes(score_a: u64, id_a: u64, score_b: u64, id_b: u64) -> bool {
+    if score_a > score_b { true }
+    else if score_a < score_b { false }
+    else { id_a < id_b }
+}
