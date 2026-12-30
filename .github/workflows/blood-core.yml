@@ -1,0 +1,38 @@
+name: Blood core migration
+
+on:
+  push:
+    branches: [blood-migration]
+    paths:
+      - "blood/**"
+      - ".github/workflows/blood-core.yml"
+  pull_request:
+    branches: [blood-migration, main]
+    paths:
+      - "blood/**"
+      - ".github/workflows/blood-core.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  blood-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blood
+        run: |
+          curl -fsSL https://blood-lang.org/install.sh | sh
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - name: Verify pinned compiler
+        run: |
+          blood toolchain install 0.0.25
+          blood toolchain default 0.0.25
+          blood --version
+      - name: Check, test and lint Akshaya core
+        working-directory: blood/akshaya-core
+        run: |
+          blood check
+          blood test
+          blood lint
