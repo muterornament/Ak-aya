@@ -1,0 +1,24 @@
+namespace akshaya_core
+
+/// Hard limits shared by Akshaya services. Values are supplied by the caller
+/// so each service can select a profile without hidden global configuration.
+pub struct ResourceLimits {
+    pub max_input_bytes: u64,
+    pub max_items: u64,
+    pub max_output_bytes: u64,
+}
+
+/// Returns whether an input fits the byte budget.
+pub fn accepts_input_size(input_bytes: u64, limits: ResourceLimits) -> bool {
+    input_bytes <= limits.max_input_bytes
+}
+
+/// Clamp a requested item count to the configured service budget.
+pub fn bounded_count(requested: u64, limits: ResourceLimits) -> u64 {
+    if requested < limits.max_items { requested } else { limits.max_items }
+}
+
+/// Returns whether an output fits the byte budget.
+pub fn accepts_output_size(output_bytes: u64, limits: ResourceLimits) -> bool {
+    output_bytes <= limits.max_output_bytes
+}
