@@ -2,6 +2,7 @@ namespace akshaya_core
 
 /// Hard limits shared by Akshaya services. Values are supplied by the caller
 /// so each service can select a profile without hidden global configuration.
+@derive(Copy)
 pub struct ResourceLimits {
     pub max_input_bytes: u64,
     pub max_items: u64,
