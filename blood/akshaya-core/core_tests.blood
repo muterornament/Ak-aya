@@ -1,0 +1,32 @@
+namespace akshaya_core
+
+test "resource limits accept values at the boundary" {
+    let limits = ResourceLimits {
+        max_input_bytes: 1024,
+        max_items: 20,
+        max_output_bytes: 4096,
+    }
+    assert accepts_input_size(1024, limits)
+    assert accepts_output_size(4096, limits)
+    assert bounded_count(20, limits) == 20
+}
+
+test "resource limits reject values above the boundary" {
+    let limits = ResourceLimits {
+        max_input_bytes: 1024,
+        max_items: 20,
+        max_output_bytes: 4096,
+    }
+    assert !accepts_input_size(1025, limits)
+    assert !accepts_output_size(4097, limits)
+    assert bounded_count(21, limits) == 20
+}
+
+test "resource limits preserve smaller requests" {
+    let limits = ResourceLimits {
+        max_input_bytes: 1024,
+        max_items: 20,
+        max_output_bytes: 4096,
+    }
+    assert bounded_count(3, limits) == 3
+}
